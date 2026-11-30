@@ -1,5 +1,5 @@
-// Producción. Cambia estas dos direcciones por las reales al desplegar.
+// Producción.
 export const environment = {
-  apiUrl: 'https://[URL-DE-LA-API]',
-  siteUrl: 'https://[DOMINIO-DEL-SITIO]',
+  apiUrl: 'https://canchaya-api-hz5j.onrender.com',
+  siteUrl: 'https://canchaya-web.onrender.com',
 };
