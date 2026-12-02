@@ -52,7 +52,10 @@ const DEFAULT_CLOSES = '22:00';
 
       <form class="rounded-2xl border border-line bg-white p-5" (submit)="$event.preventDefault(); saveHours()">
         <h2 class="text-lg font-extrabold">Horario de atención</h2>
-        <p class="mt-1 text-sm text-muted">Los turnos que ven los jugadores salen de este horario y de las tarifas de cada cancha.</p>
+        <p class="mt-1 text-sm text-muted">
+          Los turnos que ven los jugadores salen de este horario y de las tarifas de cada cancha. El último turno termina a la hora de cierre:
+          si cierras a las 10:00 pm, con turnos de 1 hora el último empieza a las 9:00 pm.
+        </p>
 
         @if (loadingHours()) {
           <p class="py-6 text-center text-muted" aria-live="polite">Cargando horario…</p>

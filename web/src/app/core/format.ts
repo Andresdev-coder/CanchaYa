@@ -134,3 +134,11 @@ export function formatDayTitle(date: string) {
     ),
   );
 }
+
+/** La duración de un turno en palabras: 60 -> "1 hora", 90 -> "1 hora y media". */
+export function slotLabel(minutes: number) {
+  if (minutes === 60) return '1 hora';
+  if (minutes === 90) return '1 hora y media';
+  if (minutes % 60 === 0) return `${minutes / 60} horas`;
+  return `${minutes} minutos`;
+}

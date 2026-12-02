@@ -90,7 +90,10 @@ const SLOTS = [
 
         <section>
           <h3 class="text-sm font-bold">Tarifas por hora</h3>
-          <p class="mt-1 text-xs text-muted">Los turnos de una hora que no tengan tarifa no se ofrecen a los jugadores.</p>
+          <p class="mt-1 text-xs text-muted">
+            Una franja es un rango de horas, en ciertos días, con su precio por hora. Puedes poner varias: por ejemplo, más barato de día y más caro de noche.
+            Los turnos que no queden dentro de una franja no se ofrecen a los jugadores.
+          </p>
 
           <div class="mt-3 space-y-3">
             @for (r of rules(); track r.key) {

@@ -98,6 +98,13 @@ describe('Agenda', () => {
     expect(staff.el.querySelector('a[href="/app/canchas"]')).toBeNull();
   });
 
+  it('la grilla marca la hora de cierre, para que se vea hasta dónde llega el día', async () => {
+    const { el } = await setup({ bookings: [booking()] });
+    const text = el.textContent ?? '';
+    expect(text).toContain('9:00 pm'); // el último turno empieza a las 9
+    expect(text).toContain('10:00 pm'); // y la grilla cierra a las 10
+  });
+
   it('sin canchas configuradas lo dice y no deja crear reservas', async () => {
     const { el } = await setup({ courts: [] });
     expect(el.textContent).toContain('Todavía no hay canchas configuradas');

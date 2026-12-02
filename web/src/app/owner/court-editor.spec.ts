@@ -141,6 +141,12 @@ describe('CourtEditor', () => {
     expect(saveButton().disabled).toBe(true);
   });
 
+  it('explica qué es una franja de precio', async () => {
+    const { el } = await setup({ court: court(), prices: [rule()] });
+    expect(el.textContent).toContain('Una franja es un rango de horas');
+    expect(el.textContent).toContain('más barato de día y más caro de noche');
+  });
+
   it('se puede quitar y agregar una franja', async () => {
     const { el, press } = await setup({ court: court(), prices: [rule()] });
     expect(el.querySelectorAll('input[placeholder="70000"]')).toHaveLength(1);

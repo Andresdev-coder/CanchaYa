@@ -112,7 +112,7 @@ interface LoadResult {
               class="grid gap-x-1.5"
               [style.max-width]="'calc(64px + ' + columns().length + ' * 360px)'"
               [style.grid-template-columns]="'64px repeat(' + columns().length + ', minmax(150px, 1fr))'"
-              [style.grid-template-rows]="'auto repeat(' + rows() + ', 32px)'"
+              [style.grid-template-rows]="'auto repeat(' + rows() + ', 32px) 28px'"
             >
               @for (c of columns(); track c.id; let i = $index) {
                 <div class="px-1 pb-2 font-extrabold" [style.grid-column]="i + 2" style="grid-row: 1">
@@ -123,6 +123,9 @@ interface LoadResult {
                 <div class="border-t border-line" style="grid-column: 1 / -1" [style.grid-row]="h.row + ' / span 2'"></div>
                 <div class="pt-2 text-xs font-bold text-muted" style="grid-column: 1" [style.grid-row]="h.row + ' / span 2'">{{ h.label }}</div>
               }
+              <!-- La última línea marca cuándo cierra: sin ella parece que el día termina en la última hora que se ve. -->
+              <div class="border-t border-line" style="grid-column: 1 / -1" [style.grid-row]="rows() + 2"></div>
+              <div class="pt-2 text-xs font-bold text-muted" style="grid-column: 1" [style.grid-row]="rows() + 2">{{ closingLabel() }}</div>
               @for (t of tiles(); track t.b.id) {
                 <button
                   type="button"
@@ -249,6 +252,11 @@ export class Agenda {
       row: i * 2 + 2,
       label: hourLabel(r.start + i * 60),
     }));
+  });
+
+  protected readonly closingLabel = computed(() => {
+    const r = this.range();
+    return r ? hourLabel(r.end) : '';
   });
 
   protected readonly tiles = computed(() => {

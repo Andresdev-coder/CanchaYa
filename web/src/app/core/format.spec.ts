@@ -1,4 +1,4 @@
-import { addDays, formatClock, formatCOP, initials, isMobilePhone, nextDays, normalizePhone, to12h, waLink } from './format';
+import { addDays, formatClock, formatCOP, initials, isMobilePhone, nextDays, normalizePhone, slotLabel, to12h, waLink } from './format';
 
 const plain = (text: string) => text.replace(/\s/g, ' ');
 
@@ -62,5 +62,14 @@ describe('WhatsApp y nombres', () => {
   it('saca las iniciales', () => {
     expect(initials('Complejo Los Llanos')).toBe('CL');
     expect(initials('Pepe')).toBe('P');
+  });
+});
+
+describe('duración del turno', () => {
+  it('se escribe en palabras', () => {
+    expect(slotLabel(30)).toBe('30 minutos');
+    expect(slotLabel(60)).toBe('1 hora');
+    expect(slotLabel(90)).toBe('1 hora y media');
+    expect(slotLabel(120)).toBe('2 horas');
   });
 });

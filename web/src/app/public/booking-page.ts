@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, startWith, switchMap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Api, friendlyError } from '../core/api';
-import { SPORT_LABEL, formatCOP, initials, isMobilePhone, nextDays, normalizePhone, to12h } from '../core/format';
+import { SPORT_LABEL, formatCOP, initials, isMobilePhone, nextDays, normalizePhone, slotLabel, to12h } from '../core/format';
 import type { PageResult, PaymentChoice, PublicPage, Slot, Sport } from '../core/models';
 
 type SlotsState =
@@ -79,7 +79,12 @@ type SlotsState =
             </div>
           }
 
-          <h2 class="label">Horarios</h2>
+          <h2 class="label">
+            Horarios
+            @if (court(); as c) {
+              <span class="ml-1.5 font-semibold tracking-normal normal-case">· turnos de {{ slotLabel(c.slotMinutes) }}</span>
+            }
+          </h2>
           @if (notice()) {
             <p role="alert" class="mb-3 rounded-xl bg-white p-3 text-sm font-semibold text-danger">{{ notice() }}</p>
           }
@@ -187,6 +192,7 @@ export class BookingPage {
   protected readonly sportLabel = SPORT_LABEL;
   protected readonly initials = initials;
   protected readonly to12h = to12h;
+  protected readonly slotLabel = slotLabel;
   protected readonly cop = formatCOP;
   protected readonly days = nextDays(14);
 
