@@ -26,6 +26,11 @@ export const envSchema = z.object({
    */
   INTERNAL_API_KEY: z.preprocess(blankIsMissing, z.string().min(32, "INTERNAL_API_KEY debe tener al menos 32 caracteres").optional()),
 
+  /** Cuenta de Cloudinary para las fotos de las canchas. Sin las tres, subir fotos responde que no está configurado. */
+  CLOUDINARY_CLOUD_NAME: z.preprocess(blankIsMissing, z.string().regex(/^[\w-]+$/, "CLOUDINARY_CLOUD_NAME inválido").optional()),
+  CLOUDINARY_API_KEY: z.preprocess(blankIsMissing, z.string().optional()),
+  CLOUDINARY_API_SECRET: z.preprocess(blankIsMissing, z.string().optional()),
+
   /** Activa /_debug/ip, el diagnóstico para medir los saltos de proxy. Quítalo cuando termines de medir. */
   IP_DEBUG_TOKEN: z.preprocess(blankIsMissing, z.string().min(16, "IP_DEBUG_TOKEN debe tener al menos 16 caracteres").optional()),
 });

@@ -20,6 +20,7 @@ export const http = {
   post: (token: string, path: string, body?: object) => request(app).post(path).set(auth(token)).send(body),
   put: (token: string, path: string, body?: object) => request(app).put(path).set(auth(token)).send(body),
   patch: (token: string, path: string, body?: object) => request(app).patch(path).set(auth(token)).send(body),
+  delete: (token: string, path: string) => request(app).delete(path).set(auth(token)),
 };
 
 /** Exige un código de respuesta y devuelve el body; si no coincide, el error muestra qué llegó. */

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, RESPONSE_INIT, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, RESPONSE_INIT, afterNextRender, computed, inject, linkedSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Meta, Title } from '@angular/platform-browser';
@@ -87,7 +87,39 @@ type SlotsState =
           </section>
         }
 
-        <h1 class="mt-6 text-3xl leading-tight font-extrabold lg:text-4xl" [class.lg:mt-0]="myBookings().length === 0">Reserva tu cancha</h1>
+        @if (court(); as c) {
+          @if (c.photos.length > 0) {
+            <figure class="mt-6" [class.lg:mt-0]="myBookings().length === 0">
+              <img
+                [src]="c.photos[photoIndex()]?.url ?? c.photos[0].url"
+                [alt]="'Foto de ' + c.name"
+                class="aspect-video w-full rounded-2xl bg-taken object-cover lg:aspect-[21/9]"
+              />
+              @if (c.photos.length > 1) {
+                <div class="mt-2 flex gap-2 overflow-x-auto pb-1">
+                  @for (ph of c.photos; track ph.url; let i = $index) {
+                    <button
+                      type="button"
+                      class="shrink-0 cursor-pointer overflow-hidden rounded-lg border-2"
+                      [class.border-ink]="i === photoIndex()"
+                      [class.border-transparent]="i !== photoIndex()"
+                      [attr.aria-label]="'Ver foto ' + (i + 1) + ' de ' + c.photos.length"
+                      [attr.aria-pressed]="i === photoIndex()"
+                      (click)="photoIndex.set(i)"
+                    >
+                      <img [src]="ph.thumbUrl" alt="" class="h-12 w-16 object-cover" loading="lazy" />
+                    </button>
+                  }
+                </div>
+              }
+              @if (courts().length > 1) {
+                <figcaption class="mt-1 text-sm text-muted">{{ c.name }}{{ c.surface ? ' · ' + c.surface : '' }}</figcaption>
+              }
+            </figure>
+          }
+        }
+
+        <h1 class="mt-6 text-3xl leading-tight font-extrabold lg:text-4xl" [class.lg:mt-0]="myBookings().length === 0 && !courtHasPhotos()">Reserva tu cancha</h1>
 
         @if (p.courts.length === 0) {
           <p class="mt-8 rounded-2xl bg-white p-5 text-muted">
@@ -367,6 +399,10 @@ export class BookingPage {
     return all.find((c) => c.id === this.pickedCourt()) ?? all[0] ?? null;
   });
 
+  /** La foto que se ve de la cancha elegida. Vuelve a la primera al cambiar de cancha. */
+  protected readonly photoIndex = linkedSignal({ source: () => this.court()?.id, computation: () => 0 });
+  protected readonly courtHasPhotos = computed(() => (this.court()?.photos.length ?? 0) > 0);
+
   private readonly slotsState = signal<SlotsState>({ status: 'idle' });
   protected readonly loading = computed(() => this.slotsState().status === 'loading');
   protected readonly ready = computed(() => this.slotsState().status === 'ready');
@@ -450,7 +486,10 @@ export class BookingPage {
     this.meta.updateTag({ property: 'og:title', content: title });
     this.meta.updateTag({ property: 'og:description', content: description });
     this.meta.updateTag({ property: 'og:url', content: `${environment.siteUrl}/${p.establishment.slug}` });
-    this.meta.updateTag({ property: 'og:image', content: `${environment.siteUrl}/og-default.png?v=2` }); // ?v= cambia al cambiar la imagen: WhatsApp guarda la anterior
+    // Si el lugar tiene fotos, WhatsApp muestra la primera; si no, la imagen de CanchaYa.
+    // El ?v= cambia al cambiar la imagen por defecto: WhatsApp guarda la anterior.
+    const photo = p.courts.find((c) => c.photos.length > 0)?.photos[0]?.url;
+    this.meta.updateTag({ property: 'og:image', content: photo ?? `${environment.siteUrl}/og-default.png?v=2` });
     this.meta.updateTag({ name: 'twitter:card', content: 'summary_large_image' });
   }
 

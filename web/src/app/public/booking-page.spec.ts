@@ -15,7 +15,7 @@ const page: PublicPage = {
     address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null, hours: [],
   },
   courts: [
-    { id: 'c1', name: 'Cancha 1', sport: 'FOOTBALL', surface: 'Sintética', slotMinutes: 60, allowDeposit: true, depositAmount: 30000, allowFullPayment: true },
+    { id: 'c1', name: 'Cancha 1', sport: 'FOOTBALL', surface: 'Sintética', slotMinutes: 60, allowDeposit: true, depositAmount: 30000, allowFullPayment: true, photos: [] },
   ],
 };
 
@@ -211,6 +211,40 @@ describe('BookingPage', () => {
       expect(text()).not.toContain('Sobre el lugar');
       expect(link(el, 'Cómo llegar')).toBeUndefined();
       expect(link(el, 'WhatsApp')).toBeUndefined();
+    });
+  });
+
+  describe('fotos de la cancha', () => {
+    const photos = [
+      { url: 'https://res.cloudinary.com/demo/image/upload/grande1.jpg', thumbUrl: 'https://res.cloudinary.com/demo/image/upload/mini1.jpg' },
+      { url: 'https://res.cloudinary.com/demo/image/upload/grande2.jpg', thumbUrl: 'https://res.cloudinary.com/demo/image/upload/mini2.jpg' },
+    ];
+    const withPhotos = () => {
+      page.courts[0].photos = photos;
+      return setup();
+    };
+    afterEach(() => (page.courts[0].photos = []));
+
+    it('muestra la primera foto en grande, y las miniaturas cambian la que se ve', async () => {
+      const { el } = await withPhotos();
+      const main = () => el.querySelector<HTMLImageElement>('figure > img')!;
+      expect(main().src).toBe(photos[0].url);
+      expect(main().alt).toBe('Foto de Cancha 1');
+
+      el.querySelector<HTMLButtonElement>('button[aria-label="Ver foto 2 de 2"]')!.click();
+      await current.whenStable();
+      expect(main().src).toBe(photos[1].url);
+    });
+
+    it('la vista previa de WhatsApp usa la primera foto del lugar', async () => {
+      await withPhotos();
+      expect(document.querySelector('meta[property="og:image"]')!.getAttribute('content')).toBe(photos[0].url);
+    });
+
+    it('sin fotos, no muestra la imagen y la vista previa usa la de CanchaYa', async () => {
+      const { el } = await setup();
+      expect(el.querySelector('figure')).toBeNull();
+      expect(document.querySelector('meta[property="og:image"]')!.getAttribute('content')).toContain('og-default.png');
     });
   });
 });

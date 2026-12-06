@@ -11,9 +11,11 @@ import type {
   OpeningHour,
   OwnerBooking,
   OwnerCourt,
+  OwnerPhoto,
   PaymentBody,
   PriceRule,
   TeamMember,
+  UploadSignature,
 } from './models';
 
 /** Peticiones de la zona privada. El token lo agrega el interceptor. */
@@ -70,6 +72,44 @@ export class OwnerApi {
 
   updateCourt(id: string, body: Partial<CourtBody>) {
     return this.http.patch<OwnerCourt>(`${this.base}/courts/${id}`, body);
+  }
+
+  photos(courtId: string) {
+    return this.http.get<OwnerPhoto[]>(`${this.base}/courts/${courtId}/photos`);
+  }
+
+  photoSignature(courtId: string) {
+    return this.http.post<UploadSignature>(`${this.base}/courts/${courtId}/photos/signature`, {});
+  }
+
+  /**
+   * Sube la foto directo a Cloudinary con el permiso firmado. No pasa por la API de CanchaYa, y no lleva la sesión:
+   * el interceptor solo pone el token en las peticiones a la API.
+   */
+  uploadToCloudinary(sig: UploadSignature, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('api_key', sig.apiKey);
+    form.append('timestamp', String(sig.timestamp));
+    form.append('folder', sig.folder);
+    form.append('allowed_formats', sig.allowedFormats);
+    form.append('signature', sig.signature);
+    return this.http.post<{ public_id: string }>(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(sig.cloudName)}/image/upload`,
+      form,
+    );
+  }
+
+  addPhoto(courtId: string, publicId: string) {
+    return this.http.post<OwnerPhoto[]>(`${this.base}/courts/${courtId}/photos`, { publicId });
+  }
+
+  deletePhoto(courtId: string, photoId: string) {
+    return this.http.delete<OwnerPhoto[]>(`${this.base}/courts/${courtId}/photos/${photoId}`);
+  }
+
+  reorderPhotos(courtId: string, ids: string[]) {
+    return this.http.put<OwnerPhoto[]>(`${this.base}/courts/${courtId}/photos/order`, { ids });
   }
 
   prices(courtId: string) {

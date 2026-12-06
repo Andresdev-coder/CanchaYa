@@ -128,6 +128,7 @@ model Court {
   establishment Establishment @relation(fields: [establishmentId], references: [id])
   priceRules    PriceRule[]
   bookings      Booking[]
+  photos        CourtPhoto[]
 
   @@unique([establishmentId, name])
   @@unique([id, establishmentId])
@@ -162,6 +163,25 @@ model Customer {
 
   @@unique([establishmentId, phone])
   @@unique([id, establishmentId])
+}
+
+/// Una foto de una cancha. La imagen vive en Cloudinary; aquí se guarda dónde está.
+model CourtPhoto {
+  id              String   @id @default(uuid())
+  establishmentId String
+  courtId         String
+  /// Identificador de la imagen en Cloudinary (incluye la carpeta del establecimiento y la cancha).
+  publicId        String   @unique
+  /// Dirección original de la imagen; las versiones achicadas se arman a partir de ella.
+  url             String
+  width           Int
+  height          Int
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  court Court @relation(fields: [courtId, establishmentId], references: [id, establishmentId], onDelete: Cascade)
+
+  @@index([courtId, sortOrder])
 }
 
 model Booking {

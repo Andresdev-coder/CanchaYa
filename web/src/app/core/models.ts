@@ -13,6 +13,12 @@ export interface PlaceInfo {
   cancellationPolicy: string | null;
 }
 
+/** Una foto de una cancha en la página pública: grande y en miniatura. */
+export interface CourtPhoto {
+  url: string;
+  thumbUrl: string;
+}
+
 export interface Court {
   id: string;
   name: string;
@@ -22,6 +28,7 @@ export interface Court {
   allowDeposit: boolean;
   depositAmount: number | null;
   allowFullPayment: boolean;
+  photos: CourtPhoto[];
 }
 
 export interface EstablishmentInfo {
@@ -178,7 +185,8 @@ export interface OwnerBooking {
   customer: { id: string; name: string; phone: string };
 }
 
-export interface OwnerCourt extends Court {
+// Las fotos se piden aparte, al editar la cancha.
+export interface OwnerCourt extends Omit<Court, 'photos'> {
   active: boolean;
   sortOrder: number;
 }
@@ -251,4 +259,22 @@ export interface MemberPatch {
   name?: string;
   active?: boolean;
   password?: string;
+}
+
+// ---- Fotos de las canchas ----
+
+/** Una foto en la zona del dueño. */
+export interface OwnerPhoto {
+  id: string;
+  url: string;
+}
+
+/** El permiso firmado por la API para subir una foto directo a Cloudinary. */
+export interface UploadSignature {
+  cloudName: string;
+  apiKey: string;
+  folder: string;
+  allowedFormats: string;
+  timestamp: number;
+  signature: string;
 }

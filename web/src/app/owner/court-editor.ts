@@ -5,6 +5,7 @@ import { friendlyError } from '../core/api';
 import { SPORT_LABEL, readMoney, to12h } from '../core/format';
 import type { CourtBody, OwnerCourt, PriceRule, Sport } from '../core/models';
 import { OwnerApi } from '../core/owner-api';
+import { CourtPhotos } from './court-photos';
 import { WEEK, timeOptions, validateRules, withCurrent } from './schedule';
 
 interface RuleDraft {
@@ -34,6 +35,7 @@ const SLOTS = [
 /** Crea o edita una cancha, con sus reglas de pago y sus franjas de precio. */
 @Component({
   selector: 'app-court-editor',
+  imports: [CourtPhotos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex h-full flex-col">
@@ -61,6 +63,12 @@ const SLOTS = [
           <label class="text-sm font-bold" for="court-surface">Superficie (opcional)</label>
           <input id="court-surface" class="field mt-1" placeholder="Sintética, arena, cemento…" [value]="surface()" (input)="onInput(surface, $event)" />
         </div>
+
+        @if (court(); as c) {
+          <app-court-photos [courtId]="c.id" />
+        } @else {
+          <p class="rounded-xl bg-paper p-3 text-sm text-muted">Podrás agregar fotos después de guardar la cancha.</p>
+        }
 
         <div>
           <p class="text-sm font-bold">Duración de cada turno</p>

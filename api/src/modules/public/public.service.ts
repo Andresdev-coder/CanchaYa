@@ -13,6 +13,7 @@ import type { Payment } from "../../generated/prisma/client";
 import { summarize } from "../bookings/payment-summary";
 import { placeInfo } from "../establishments/establishments.service";
 import { getHours } from "../establishments/hours.service";
+import { publicPhoto } from "../courts/photos.service";
 
 async function findEstablishment(slug: string) {
   const establishment = await prisma.establishment.findUnique({ where: { slug } });
@@ -32,6 +33,7 @@ export async function getPage(slug: string) {
     prisma.court.findMany({
       where: { establishmentId: establishment.id, active: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      include: { photos: { orderBy: { sortOrder: "asc" } } },
     }),
     getHours(establishment.id),
   ]);
@@ -53,6 +55,7 @@ export async function getPage(slug: string) {
       allowDeposit: c.allowDeposit,
       depositAmount: c.depositAmount,
       allowFullPayment: c.allowFullPayment,
+      photos: c.photos.map(publicPhoto),
     })),
   };
 }
