@@ -110,6 +110,7 @@ describe('CourtPhotos', () => {
     http.expectOne(CLOUDINARY).flush({ error: { message: 'Invalid image file' } }, { status: 400, statusText: 'Bad Request' });
     await settle();
     expect(text()).toContain('No se pudo subir la foto');
+    expect(text()).toContain('Detalle: Invalid image file');
     http.expectNone(`${api}/courts/c1/photos`);
   });
 

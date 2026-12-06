@@ -174,7 +174,10 @@ export class CourtPhotos {
 /** Cloudinary responde con su propio formato de error; la API de CanchaYa, con el suyo. */
 function uploadError(err: unknown) {
   if (err instanceof HttpErrorResponse && err.url?.startsWith('https://api.cloudinary.com/')) {
-    return 'No se pudo subir la foto. Usa una foto JPG, PNG o HEIC e inténtalo de nuevo.';
+    // El motivo que da Cloudinary (nunca incluye el secreto) sirve para saber si falla la foto o la configuración.
+    const reason = (err.error as { error?: { message?: string } } | null)?.error?.message;
+    const base = 'No se pudo subir la foto. Usa una foto JPG, PNG o HEIC e inténtalo de nuevo.';
+    return reason ? `${base} (Detalle: ${reason.slice(0, 160)})` : base;
   }
   return friendlyError(err).message;
 }
