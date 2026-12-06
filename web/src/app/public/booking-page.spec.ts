@@ -1,0 +1,154 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import type { Availability, PublicPage, Slot } from '../core/models';
+import { player } from '../core/player';
+import { BookingPage } from './booking-page';
+
+const KEY = 'canchaya_jugador';
+
+const page: PublicPage = {
+  establishment: { slug: 'los-llanos', name: 'Complejo Los Llanos', city: 'Yopal', phone: '3101234567' },
+  courts: [
+    { id: 'c1', name: 'Cancha 1', sport: 'FOOTBALL', surface: 'Sintética', slotMinutes: 60, allowDeposit: true, depositAmount: 30000, allowFullPayment: true },
+  ],
+};
+
+// Un turno lejano en el futuro: las pruebas no dependen del día en que corran.
+const slot: Slot = {
+  start: '2099-10-30T00:00:00.000Z', end: '2099-10-30T01:00:00.000Z', startTime: '19:00', endTime: '20:00', price: 90000, available: true,
+};
+
+let current: ComponentFixture<BookingPage>;
+
+async function setup(saved?: object) {
+  localStorage.clear();
+  if (saved) localStorage.setItem(KEY, JSON.stringify(saved));
+
+  await TestBed.configureTestingModule({
+    imports: [BookingPage],
+    providers: [
+      provideRouter([]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      {
+        provide: ActivatedRoute,
+        useValue: { snapshot: { paramMap: convertToParamMap({ slug: 'los-llanos' }) }, data: of({ page: { page } }) },
+      },
+    ],
+  }).compileComponents();
+
+  const fixture = TestBed.createComponent(BookingPage);
+  current = fixture;
+  const http = TestBed.inject(HttpTestingController);
+  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  await fixture.whenStable();
+
+  const availability: Availability = { date: '2099-10-29', court: { id: 'c1', name: 'Cancha 1', sport: 'FOOTBALL', slotMinutes: 60 }, slots: [slot] };
+  http.expectOne((r) => r.url.endsWith('/public/los-llanos/availability')).flush(availability);
+  await fixture.whenStable();
+
+  const el = fixture.nativeElement as HTMLElement;
+  const press = async (text: string) => {
+    const button = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(text));
+    if (!button) throw new Error(`No encontré el botón "${text}"`);
+    button.click();
+    await fixture.whenStable();
+  };
+  const type = async (selector: string, value: string) => {
+    const input = el.querySelector<HTMLInputElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  };
+  /** El botón de la barra fija envía el formulario, como lo haría el navegador. */
+  const send = async () => {
+    el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+  };
+  return { el, http, navigate, press, type, send, text: () => el.textContent ?? '' };
+}
+
+// El entorno de pruebas no desplaza la página; elegir un turno la desplaza hasta el formulario.
+beforeAll(() => {
+  Element.prototype.scrollIntoView ??= () => undefined;
+});
+afterEach(() => localStorage.clear());
+
+describe('BookingPage', () => {
+  it('al elegir un turno aparece la barra fija con el resumen y el botón', async () => {
+    const { el, press, text } = await setup();
+    expect(el.querySelector('button[form="datos"]')).toBeNull();
+
+    await press('7:00 pm');
+    const bar = el.querySelector('button[form="datos"]')!;
+    expect(bar.textContent).toContain('Solicitar reserva');
+    expect(text()).toContain('Total');
+    expect(text()).toMatch(/90\.000/);
+  });
+
+  it('sin datos, no envía y dice qué falta', async () => {
+    const { http, press, send, text } = await setup();
+    await press('7:00 pm');
+    await send();
+
+    expect(text()).toContain('Escribe tu nombre.');
+    expect(text()).toContain('Escribe un celular de 10 dígitos.');
+    http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('reserva, recuerda al jugador y su reserva en el teléfono, y abre el enlace privado', async () => {
+    const { http, navigate, press, type, send } = await setup();
+    await press('7:00 pm');
+    await type('#name', '  Camilo Torres ');
+    await type('#phone', '310 123 4567');
+    await send();
+
+    const req = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/public/los-llanos/bookings'));
+    expect(req.request.body).toMatchObject({ courtId: 'c1', start: slot.start, name: 'Camilo Torres', phone: '3101234567' });
+    req.flush({ id: 'b1', publicToken: 'tok1', status: 'PENDING', paymentChoice: 'AT_COURT', price: 90000, amountDue: 0, start: slot.start, end: slot.end });
+    await current.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith(['/r', 'tok1']);
+    const saved = player.get();
+    expect(saved.name).toBe('Camilo Torres');
+    expect(saved.phone).toBe('3101234567');
+    expect(saved.bookings).toEqual([{ token: 'tok1', slug: 'los-llanos', court: 'Cancha 1', start: slot.start, end: slot.end }]);
+  });
+
+  it('si ya reservó desde este teléfono, no le pide sus datos otra vez', async () => {
+    const { el, http, press, send, text } = await setup({ name: 'Camilo Torres', phone: '3101234567', bookings: [] });
+    await press('7:00 pm');
+
+    expect(el.querySelector('#name')).toBeNull();
+    expect(text()).toContain('Reservas como');
+    expect(text()).toContain('Camilo Torres');
+
+    await send();
+    const req = http.expectOne((r) => r.method === 'POST');
+    expect(req.request.body).toMatchObject({ name: 'Camilo Torres', phone: '3101234567' });
+  });
+
+  it('"No soy yo" borra el nombre y el celular y vuelve a pedirlos', async () => {
+    const { el, press, text } = await setup({ name: 'Camilo Torres', phone: '3101234567', bookings: [] });
+    await press('7:00 pm');
+    await press('No soy yo');
+
+    expect(el.querySelector<HTMLInputElement>('#name')!.value).toBe('');
+    expect(text()).not.toContain('Reservas como');
+    expect(player.get().name).toBe('');
+  });
+
+  it('muestra las reservas de este lugar hechas desde el teléfono, sin las pasadas ni las de otros lugares', async () => {
+    const future = { token: 'futura', slug: 'los-llanos', court: 'Cancha 2', start: slot.start, end: slot.end };
+    const past = { token: 'pasada', slug: 'los-llanos', court: 'Cancha 1', start: '2020-01-01T00:00:00.000Z', end: '2020-01-01T01:00:00.000Z' };
+    const elsewhere = { ...future, token: 'otra', slug: 'otro-lugar' };
+    const { el, text } = await setup({ name: '', phone: '', bookings: [future, past, elsewhere] });
+
+    expect(text()).toContain('Tus reservas aquí');
+    const links = Array.from(el.querySelectorAll<HTMLAnchorElement>('a[href^="/r/"]')).map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['/r/futura']);
+  });
+});

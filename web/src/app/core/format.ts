@@ -71,6 +71,14 @@ export function formatLongDate(iso: string) {
   }).format(new Date(iso));
 }
 
+/** "Jue 29 oct": el día de una hora, en corto, para resúmenes. */
+export function formatShortDay(iso: string) {
+  const parts = new Intl.DateTimeFormat('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: TZ })
+    .formatToParts(new Date(iso))
+    .reduce<Record<string, string>>((acc, p) => ({ ...acc, [p.type]: p.value.replace('.', '') }), {});
+  return `${capitalize(parts['weekday'])} ${parts['day']} ${parts['month']}`;
+}
+
 export function formatClock(iso: string) {
   const time = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',

@@ -6,8 +6,20 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, startWith, switchMap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Api, friendlyError } from '../core/api';
-import { SPORT_LABEL, formatCOP, initials, isMobilePhone, nextDays, normalizePhone, slotLabel, to12h } from '../core/format';
+import {
+  SPORT_LABEL,
+  formatClock,
+  formatCOP,
+  formatShortDay,
+  initials,
+  isMobilePhone,
+  nextDays,
+  normalizePhone,
+  slotLabel,
+  to12h,
+} from '../core/format';
 import type { PageResult, PaymentChoice, PublicPage, Slot, Sport } from '../core/models';
+import { player, type SavedBooking } from '../core/player';
 
 type SlotsState =
   | { status: 'idle' }
@@ -20,7 +32,7 @@ type SlotsState =
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="mx-auto w-full max-w-lg px-5 pb-20 pt-6">
+    <main class="mx-auto w-full max-w-lg px-5 pt-6" [class.pb-20]="!picked()" [class.pb-36]="picked()">
       @if (page(); as p) {
         <header class="flex items-center gap-3">
           <div class="grid size-11 shrink-0 place-items-center rounded-full bg-ink font-extrabold text-lime" aria-hidden="true">
@@ -31,6 +43,22 @@ type SlotsState =
             <p class="text-sm text-muted">{{ p.establishment.city }}</p>
           </div>
         </header>
+
+        @if (myBookings().length > 0) {
+          <section class="mt-6 rounded-2xl border border-line bg-white p-4" aria-labelledby="mis-reservas">
+            <h2 id="mis-reservas" class="text-xs font-extrabold tracking-wider text-muted uppercase">Tus reservas aquí</h2>
+            <ul class="mt-2 divide-y divide-line">
+              @for (b of myBookings(); track b.token) {
+                <li>
+                  <a [routerLink]="['/r', b.token]" class="flex min-h-12 items-center justify-between gap-3 py-2">
+                    <span class="font-bold">{{ shortDay(b.start) }} · {{ clock(b.start) }}</span>
+                    <span class="truncate text-sm text-muted">{{ b.court }} ›</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </section>
+        }
 
         <h1 class="mt-6 text-3xl leading-tight font-extrabold">Reserva tu cancha</h1>
 
@@ -130,40 +158,60 @@ type SlotsState =
                 }
               </div>
 
-              <label class="label mt-5 block" for="name">Tu nombre</label>
-              <input id="name" class="field" autocomplete="name" [value]="name()" (input)="onInput(name, $event)" />
-              @if (fieldErrors()['name']) {
-                <p class="mt-1 text-sm text-danger">{{ fieldErrors()['name'] }}</p>
-              }
+              @if (knownPlayer()) {
+                <div class="mt-5 flex items-center justify-between gap-3 rounded-xl bg-paper p-3">
+                  <p class="min-w-0 text-sm">
+                    Reservas como <span class="font-extrabold">{{ name() }}</span>
+                    <span class="block text-muted">{{ phone() }}</span>
+                  </p>
+                  <button type="button" class="shrink-0 text-sm font-bold underline" (click)="notMe()">No soy yo</button>
+                </div>
+              } @else {
+                <label class="label mt-5 block" for="name">Tu nombre</label>
+                <input id="name" class="field" autocomplete="name" [value]="name()" (input)="onInput(name, $event)" />
+                @if (fieldErrors()['name']) {
+                  <p class="mt-1 text-sm text-danger">{{ fieldErrors()['name'] }}</p>
+                }
 
-              <label class="label mt-5 block" for="phone">Tu celular (WhatsApp)</label>
-              <input
-                id="phone"
-                class="field"
-                type="tel"
-                inputmode="numeric"
-                autocomplete="tel"
-                placeholder="310 123 4567"
-                [value]="phone()"
-                (input)="onInput(phone, $event)"
-              />
-              @if (fieldErrors()['phone']) {
-                <p class="mt-1 text-sm text-danger">{{ fieldErrors()['phone'] }}</p>
-              } @else if (phone() && !phoneOk()) {
-                <p class="mt-1 text-sm text-muted">Escribe un celular de 10 dígitos.</p>
+                <label class="label mt-5 block" for="phone">Tu celular (WhatsApp)</label>
+                <input
+                  id="phone"
+                  class="field"
+                  type="tel"
+                  inputmode="numeric"
+                  autocomplete="tel"
+                  placeholder="310 123 4567"
+                  [value]="phone()"
+                  (input)="onInput(phone, $event)"
+                />
+                @if (fieldErrors()['phone']) {
+                  <p class="mt-1 text-sm text-danger">{{ fieldErrors()['phone'] }}</p>
+                } @else if (phone() && !phoneOk()) {
+                  <p class="mt-1 text-sm text-muted">Escribe un celular de 10 dígitos.</p>
+                }
+                <p class="mt-3 text-xs text-muted">Guardamos tu nombre y celular en este teléfono para la próxima vez.</p>
               }
 
               @if (formError()) {
                 <p role="alert" class="mt-4 rounded-xl bg-paper p-3 text-sm font-semibold text-danger">{{ formError() }}</p>
               }
-
-              <button type="submit" class="btn-primary mt-6" [disabled]="!canSubmit()">
-                {{ submitting() ? 'Enviando…' : 'Solicitar reserva' }}
-              </button>
-              <p class="mt-3 text-center text-xs text-muted">
+              <p class="mt-4 text-center text-xs text-muted">
                 El establecimiento la confirma por WhatsApp. Pagar por adelantado es opcional.
               </p>
             </form>
+
+            <!-- Siempre a la vista: qué se va a reservar, cuánto cuesta y el botón para pedirlo. -->
+            <div class="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white/95 backdrop-blur">
+              <div class="mx-auto flex w-full max-w-lg items-center gap-3 px-5 py-3">
+                <div class="min-w-0 flex-1">
+                  <p class="truncate font-extrabold">{{ shortDay(slot.start) }} · {{ to12h(slot.startTime) }}</p>
+                  <p class="text-sm text-muted">Total {{ cop(slot.price) }}</p>
+                </div>
+                <button type="submit" form="datos" class="btn-primary w-auto shrink-0 px-6" [disabled]="submitting()">
+                  {{ submitting() ? 'Enviando…' : 'Solicitar reserva' }}
+                </button>
+              </div>
+            </div>
           }
         }
       } @else {
@@ -194,6 +242,8 @@ export class BookingPage {
   protected readonly to12h = to12h;
   protected readonly slotLabel = slotLabel;
   protected readonly cop = formatCOP;
+  protected readonly shortDay = formatShortDay;
+  protected readonly clock = formatClock;
   protected readonly days = nextDays(14);
 
   private readonly result = toSignal(this.route.data.pipe(map((d) => d['page'] as PageResult)), { requireSync: true });
@@ -259,9 +309,10 @@ export class BookingPage {
   protected readonly formError = signal('');
   protected readonly fieldErrors = signal<Record<string, string>>({});
   protected readonly phoneOk = computed(() => isMobilePhone(this.phone()));
-  protected readonly canSubmit = computed(
-    () => this.name().trim().length >= 2 && this.phoneOk() && !this.submitting(),
-  );
+  /** Si ya reservó desde este teléfono, no se le vuelven a pedir el nombre y el celular. */
+  protected readonly knownPlayer = signal(false);
+  /** Sus reservas en este establecimiento, guardadas en este teléfono. */
+  protected readonly myBookings = signal<SavedBooking[]>([]);
 
   private readonly reload = new Subject<void>();
 
@@ -290,7 +341,11 @@ export class BookingPage {
       .subscribe((state) => this.slotsState.set(state));
 
     // Los horarios dependen de la hora actual, así que se piden desde el navegador y no desde el servidor.
-    afterNextRender(() => this.reload.next());
+    // Lo guardado en el teléfono, igual: el servidor no lo conoce.
+    afterNextRender(() => {
+      this.loadPlayer();
+      this.reload.next();
+    });
   }
 
   private setMeta(p: PublicPage) {
@@ -305,6 +360,38 @@ export class BookingPage {
     this.meta.updateTag({ property: 'og:url', content: `${environment.siteUrl}/${p.establishment.slug}` });
     this.meta.updateTag({ property: 'og:image', content: `${environment.siteUrl}/og-default.png?v=2` }); // ?v= cambia al cambiar la imagen: WhatsApp guarda la anterior
     this.meta.updateTag({ name: 'twitter:card', content: 'summary_large_image' });
+  }
+
+  private loadPlayer() {
+    const saved = player.get();
+    if (saved.name.trim().length >= 2 && isMobilePhone(saved.phone)) {
+      this.name.set(saved.name);
+      this.phone.set(saved.phone);
+      this.knownPlayer.set(true);
+    }
+    this.myBookings.set(player.upcoming(this.slug));
+  }
+
+  protected notMe() {
+    player.forgetIdentity();
+    this.name.set('');
+    this.phone.set('');
+    this.knownPlayer.set(false);
+    setTimeout(() => document.getElementById('name')?.focus());
+  }
+
+  /** Marca lo que falta y lleva al primer campo con problema. Devuelve si se puede enviar. */
+  private validate() {
+    const errors: Record<string, string> = {};
+    if (this.name().trim().length < 2) errors['name'] = 'Escribe tu nombre.';
+    if (!this.phoneOk()) errors['phone'] = 'Escribe un celular de 10 dígitos.';
+    this.fieldErrors.set(errors);
+    const first = Object.keys(errors)[0];
+    if (first) {
+      this.knownPlayer.set(false);
+      setTimeout(() => document.getElementById(first)?.focus());
+    }
+    return !first;
   }
 
   protected refresh() {
@@ -345,7 +432,9 @@ export class BookingPage {
   protected submit() {
     const court = this.court();
     const slot = this.picked();
-    if (!court || !slot || !this.canSubmit()) return;
+    if (!court || !slot || this.submitting() || !this.validate()) return;
+    const name = this.name().trim();
+    const phone = normalizePhone(this.phone());
 
     this.submitting.set(true);
     this.formError.set('');
@@ -354,12 +443,21 @@ export class BookingPage {
       .book(this.slug, {
         courtId: court.id,
         start: slot.start,
-        name: this.name().trim(),
-        phone: normalizePhone(this.phone()),
+        name,
+        phone,
         paymentChoice: this.effectiveChoice(),
       })
       .subscribe({
-        next: (booking) => void this.router.navigate(['/r', booking.publicToken]),
+        next: (booking) => {
+          player.remember(name, phone, {
+            token: booking.publicToken,
+            slug: this.slug,
+            court: court.name,
+            start: booking.start,
+            end: booking.end,
+          });
+          void this.router.navigate(['/r', booking.publicToken]);
+        },
         error: (err: unknown) => {
           const e = friendlyError(err);
           this.submitting.set(false);
@@ -370,6 +468,8 @@ export class BookingPage {
           } else {
             this.formError.set(e.message);
             this.fieldErrors.set(e.fields);
+            // Si la API objeta el nombre o el celular guardados, se muestran los campos para corregirlos.
+            if (Object.keys(e.fields).length > 0) this.knownPlayer.set(false);
           }
         },
       });
