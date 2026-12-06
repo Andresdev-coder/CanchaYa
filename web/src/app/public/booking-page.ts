@@ -36,14 +36,16 @@ type SlotsState =
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="mx-auto w-full max-w-lg px-5 pt-6" [class.pb-20]="!picked()" [class.pb-36]="picked()">
+    <main class="mx-auto w-full max-w-lg px-5 pt-6 lg:max-w-6xl lg:px-10 lg:pt-10" [class.pb-20]="!picked()" [class.pb-36]="picked()">
       @if (page(); as p) {
-        <header class="flex items-center gap-3">
-          <div class="grid size-11 shrink-0 place-items-center rounded-full bg-ink font-extrabold text-lime" aria-hidden="true">
+        <!-- En computador: el nombre a la izquierda y los botones a la derecha. -->
+        <div class="lg:flex lg:items-center lg:justify-between lg:gap-8 lg:border-b lg:border-line lg:pb-8">
+        <header class="flex items-center gap-3 lg:gap-4">
+          <div class="grid size-11 shrink-0 place-items-center rounded-full bg-ink font-extrabold text-lime lg:size-14 lg:text-lg" aria-hidden="true">
             {{ initials(p.establishment.name) }}
           </div>
           <div class="min-w-0">
-            <p class="truncate font-extrabold">{{ p.establishment.name }}</p>
+            <p class="truncate font-extrabold lg:text-2xl">{{ p.establishment.name }}</p>
             <p class="text-sm text-muted">
               @if (p.establishment.address) {
                 {{ p.establishment.address }} ·
@@ -54,7 +56,7 @@ type SlotsState =
         </header>
 
         @if (directions() || whatsapp()) {
-          <div class="mt-4 flex gap-2">
+          <div class="mt-4 flex gap-2 lg:mt-0 lg:w-96 lg:shrink-0">
             @if (directions(); as url) {
               <a class="chip inline-flex flex-1 items-center justify-center" [href]="url" target="_blank" rel="noopener">Cómo llegar</a>
             }
@@ -63,6 +65,11 @@ type SlotsState =
             }
           </div>
         }
+        </div>
+
+        <!-- En computador, dos columnas: reservar a la izquierda y el lugar a la derecha. -->
+        <div class="lg:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-12">
+        <div class="min-w-0">
 
         @if (myBookings().length > 0) {
           <section class="mt-6 rounded-2xl border border-line bg-white p-4" aria-labelledby="mis-reservas">
@@ -80,7 +87,7 @@ type SlotsState =
           </section>
         }
 
-        <h1 class="mt-6 text-3xl leading-tight font-extrabold">Reserva tu cancha</h1>
+        <h1 class="mt-6 text-3xl leading-tight font-extrabold lg:text-4xl" [class.lg:mt-0]="myBookings().length === 0">Reserva tu cancha</h1>
 
         @if (p.courts.length === 0) {
           <p class="mt-8 rounded-2xl bg-white p-5 text-muted">
@@ -99,7 +106,7 @@ type SlotsState =
           }
 
           <h2 class="label">Fecha</h2>
-          <div class="grid grid-cols-7 gap-1.5">
+          <div class="grid grid-cols-7 gap-1.5 lg:gap-2">
             @for (d of days; track d.value) {
               <button
                 type="button"
@@ -115,7 +122,7 @@ type SlotsState =
 
           @if (courts().length > 1) {
             <h2 class="label">Cancha</h2>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
               @for (c of courts(); track c.id) {
                 <button type="button" class="chip py-2" [attr.aria-pressed]="c.id === court()?.id" (click)="chooseCourt(c.id)">
                   {{ c.name }}
@@ -144,7 +151,7 @@ type SlotsState =
           } @else if (ready() && slots().length === 0) {
             <p class="rounded-2xl bg-white p-5 text-center text-muted">No hay horarios este día. Prueba con otra fecha.</p>
           } @else {
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
               @for (s of slots(); track s.start) {
                 <button
                   type="button"
@@ -228,7 +235,7 @@ type SlotsState =
 
             <!-- Siempre a la vista: qué se va a reservar, cuánto cuesta y el botón para pedirlo. -->
             <div class="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white/95 backdrop-blur">
-              <div class="mx-auto flex w-full max-w-lg items-center gap-3 px-5 py-3">
+              <div class="mx-auto flex w-full max-w-lg items-center gap-3 px-5 py-3 lg:max-w-6xl lg:px-10">
                 <div class="min-w-0 flex-1">
                   <p class="truncate font-extrabold">{{ shortDay(slot.start) }} · {{ to12h(slot.startTime) }}</p>
                   <p class="text-sm text-muted">Total {{ cop(slot.price) }}</p>
@@ -241,8 +248,11 @@ type SlotsState =
           }
         }
 
+        </div>
+
         @if (hasAbout()) {
-          <section class="mt-12" aria-labelledby="sobre-el-lugar">
+          <aside class="lg:sticky lg:top-6">
+          <section class="mt-12 lg:mt-0 lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-6" aria-labelledby="sobre-el-lugar">
             <h2 id="sobre-el-lugar" class="text-xl font-extrabold">Sobre el lugar</h2>
             @if (p.establishment.description) {
               <p class="mt-2 whitespace-pre-line text-muted">{{ p.establishment.description }}</p>
@@ -270,7 +280,9 @@ type SlotsState =
               <p class="text-sm">{{ p.establishment.cancellationPolicy }}</p>
             }
           </section>
+          </aside>
         }
+        </div>
       } @else {
         <div class="py-24 text-center">
           <h1 class="text-2xl font-extrabold">
