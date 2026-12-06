@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from "express";
 import { HOUR, MINUTE, ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { sameSecret } from "../utils/secret";
 
 export interface RateLimitOptions {
   /** Apaga todos los límites. Es lo que usan las pruebas. */
@@ -9,6 +10,11 @@ export interface RateLimitOptions {
    * con un número equivocado, todos los visitantes comparten un mismo cupo o el límite se puede burlar.
    */
   ipLimits?: boolean;
+  /**
+   * La clave que el servidor del frontend manda en la cabecera X-Internal-Key. Si coincide, esa petición de lectura
+   * no gasta el límite por IP. Sin clave configurada, la cabecera se ignora.
+   */
+  internalKey?: string;
 }
 
 interface LimiterConfig {
@@ -40,7 +46,9 @@ const emailOf = (req: Request) =>
 
 const clientIp = (req: Request) => ipKeyGenerator(req.ip ?? "desconocida");
 
-export function createRateLimiters({ disabled = false, ipLimits = false }: RateLimitOptions = {}) {
+export function createRateLimiters({ disabled = false, ipLimits = false, internalKey }: RateLimitOptions = {}) {
+  const fromFrontend = (req: Request) => sameSecret(req.get("x-internal-key"), internalKey);
+
   const make = (config: LimiterConfig): RequestHandler => {
     if (disabled || (config.byIp && !ipLimits)) return (_req, _res, next) => next();
     return rateLimit({
@@ -89,7 +97,8 @@ export function createRateLimiters({ disabled = false, ipLimits = false }: RateL
     // --- Por IP: solo con `ipLimits` ---
     loginByIp: make({ windowMs: 15 * MINUTE, limit: 50, failuresOnly: true, key: clientIp, byIp: true }),
     registerByIp: make({ windowMs: HOUR, limit: 10, key: clientIp, byIp: true }),
-    publicReadByIp: make({ windowMs: MINUTE, limit: 120, key: clientIp, byIp: true }),
+    // La clave interna exime solo a la lectura: reservar y ver un enlace siguen limitados por IP.
+    publicReadByIp: make({ windowMs: MINUTE, limit: 120, key: clientIp, byIp: true, skip: fromFrontend }),
     bookByIp: make({ windowMs: 10 * MINUTE, limit: 20, key: clientIp, byIp: true }),
     linkByIp: make({ windowMs: MINUTE, limit: 60, key: clientIp, byIp: true }),
   };

@@ -19,6 +19,13 @@ export const envSchema = z.object({
   /** Apaga los límites de intentos (útil en desarrollo). Las pruebas ya corren sin límites. */
   RATE_LIMIT_OFF: z.preprocess(blankIsMissing, z.enum(["true", "false"]).optional()).transform((v) => v === "true"),
 
+  /**
+   * Clave que comparte con el servidor del frontend. Con ella, las peticiones que el frontend le hace a la API para
+   * armar una página no gastan el límite de lectura por IP: la API las vería todas venir de una sola dirección,
+   * la del servidor del frontend, y entre todos los visitantes compartirían un único cupo.
+   */
+  INTERNAL_API_KEY: z.preprocess(blankIsMissing, z.string().min(32, "INTERNAL_API_KEY debe tener al menos 32 caracteres").optional()),
+
   /** Activa /_debug/ip, el diagnóstico para medir los saltos de proxy. Quítalo cuando termines de medir. */
   IP_DEBUG_TOKEN: z.preprocess(blankIsMissing, z.string().min(16, "IP_DEBUG_TOKEN debe tener al menos 16 caracteres").optional()),
 });

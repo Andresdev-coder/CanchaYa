@@ -128,6 +128,62 @@ describe("límites por IP", () => {
   });
 });
 
+describe("clave interna del frontend", () => {
+  const KEY = "k".repeat(64);
+  const read = (app: express.Express, key?: string, ip = "9.9.9.9") => {
+    const req = request(app).get("/public/los-llanos").set("X-Forwarded-For", ip);
+    return key === undefined ? req : req.set("X-Internal-Key", key);
+  };
+
+  it("con la clave correcta, la lectura no gasta el límite: 200 peticiones seguidas desde la misma IP", async () => {
+    const app = appWith({ ipLimits: true, internalKey: KEY }, 1);
+    for (let i = 0; i < 200; i++) expect((await read(app, KEY)).status).toBe(200);
+  });
+
+  it("sin la clave, esa misma IP sí se corta a las 120", async () => {
+    const app = appWith({ ipLimits: true, internalKey: KEY }, 1);
+    for (let i = 0; i < 120; i++) expect((await read(app)).status).toBe(200);
+    expect((await read(app)).status).toBe(429);
+  });
+
+  it("una clave equivocada, o parecida, no exime a nadie", async () => {
+    const app = appWith({ ipLimits: true, internalKey: KEY }, 1);
+    for (const wrong of ["otra-clave", KEY.slice(0, -1), KEY + "x", KEY.toUpperCase()]) {
+      const fresh = appWith({ ipLimits: true, internalKey: KEY }, 1);
+      for (let i = 0; i < 120; i++) await read(fresh, wrong);
+      expect((await read(fresh, wrong)).status, `clave ${wrong.slice(0, 6)}…`).toBe(429);
+    }
+    expect((await read(app, KEY)).status).toBe(200);
+  });
+
+  it("si la API no tiene clave configurada, la cabecera se ignora aunque venga algo", async () => {
+    const app = appWith({ ipLimits: true }, 1);
+    for (let i = 0; i < 120; i++) await read(app, KEY);
+    expect((await read(app, KEY)).status).toBe(429);
+    expect((await read(app, "")).status).toBe(429);
+  });
+
+  it("la clave exime solo la lectura: reservar sigue limitado por IP", async () => {
+    const app = appWith({ ipLimits: true, internalKey: KEY }, 1);
+    const book = (n: number) =>
+      request(app).post(`/public/club-${n}/bookings`).set("X-Forwarded-For", "9.9.9.9").set("X-Internal-Key", KEY).send({});
+    for (let i = 0; i < 20; i++) expect((await book(i)).status).toBe(201);
+    expect((await book(99)).status).toBe(429);
+  });
+
+  it("el enlace de la reserva tampoco se exime con la clave", async () => {
+    const app = appWith({ ipLimits: true, internalKey: KEY }, 1);
+    const link = () => request(app).get("/public/bookings/abc").set("X-Forwarded-For", "9.9.9.9").set("X-Internal-Key", KEY);
+    for (let i = 0; i < 60; i++) await link();
+    expect((await link()).status).toBe(429);
+  });
+
+  it("con los límites por IP apagados (proxy sin medir), la clave no cambia nada", async () => {
+    const app = appWith({ ipLimits: false, internalKey: KEY });
+    for (let i = 0; i < 150; i++) expect((await read(app, KEY)).status).toBe(200);
+  });
+});
+
 describe("límites por establecimiento y globales", () => {
   it("un establecimiento no puede recibir más de 100 solicitudes de reserva por hora", async () => {
     const app = appWith({});

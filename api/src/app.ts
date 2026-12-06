@@ -27,6 +27,7 @@ export function createApp(options: AppOptions = {}) {
     // Las pruebas corren sin límites, salvo las que los piden a propósito.
     disabled: env.RATE_LIMIT_OFF || process.env["NODE_ENV"] === "test",
     ipLimits: env.TRUST_PROXY !== undefined,
+    internalKey: env.INTERNAL_API_KEY,
     ...options.rateLimit,
   });
 

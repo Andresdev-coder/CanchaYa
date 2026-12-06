@@ -41,6 +41,13 @@ describe("variables de entorno", () => {
     expect(() => parse({ IP_DEBUG_TOKEN: "corto" })).toThrow();
   });
 
+  it("INTERNAL_API_KEY es opcional, vacía cuenta como no definida y exige 32 caracteres", () => {
+    expect(parse().INTERNAL_API_KEY).toBeUndefined();
+    expect(parse({ INTERNAL_API_KEY: "" }).INTERNAL_API_KEY).toBeUndefined();
+    expect(parse({ INTERNAL_API_KEY: "k".repeat(64) }).INTERNAL_API_KEY).toHaveLength(64);
+    expect(() => parse({ INTERNAL_API_KEY: "corta" })).toThrow();
+  });
+
   it("sigue exigiendo la base de datos y un JWT_SECRET largo", () => {
     expect(() => envSchema.parse({ JWT_SECRET: "a".repeat(32) })).toThrow();
     expect(() => parse({ JWT_SECRET: "corto" })).toThrow();

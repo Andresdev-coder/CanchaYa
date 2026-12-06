@@ -47,6 +47,19 @@ describe("límites en la aplicación real", () => {
     expect((await request(app).get("/public/no-existe-este-lugar")).status).toBe(429);
   });
 
+  it("con la clave interna, el frontend puede leer páginas sin gastar el límite; sin ella, se corta a las 120", async () => {
+    const KEY = "k".repeat(64);
+    const app = createApp({ rateLimit: { disabled: false, ipLimits: true, internalKey: KEY } });
+    const read = (key?: string) => {
+      const req = request(app).get("/public/no-existe-este-lugar");
+      return key ? req.set("X-Internal-Key", key) : req;
+    };
+    for (let i = 0; i < 130; i++) expect((await read(KEY)).status).toBe(404);
+
+    for (let i = 0; i < 120; i++) expect((await read()).status).toBe(404);
+    expect((await read()).status).toBe(429);
+  });
+
   it("el diagnóstico de IP no existe sin IP_DEBUG_TOKEN", async () => {
     const res = await request(limited()).get("/_debug/ip").set("x-debug-token", "cualquiera-cualquiera-1");
     expect(res.status).toBe(404);
