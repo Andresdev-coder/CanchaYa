@@ -3,14 +3,17 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import type { Availability, PublicPage, Slot } from '../core/models';
+import type { Availability, PublicEstablishment, PublicPage, Slot } from '../core/models';
 import { player } from '../core/player';
 import { BookingPage } from './booking-page';
 
 const KEY = 'canchaya_jugador';
 
 const page: PublicPage = {
-  establishment: { slug: 'los-llanos', name: 'Complejo Los Llanos', city: 'Yopal', phone: '3101234567' },
+  establishment: {
+    slug: 'los-llanos', name: 'Complejo Los Llanos', city: 'Yopal', phone: '3101234567',
+    address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null, hours: [],
+  },
   courts: [
     { id: 'c1', name: 'Cancha 1', sport: 'FOOTBALL', surface: 'Sintética', slotMinutes: 60, allowDeposit: true, depositAmount: 30000, allowFullPayment: true },
   ],
@@ -23,7 +26,7 @@ const slot: Slot = {
 
 let current: ComponentFixture<BookingPage>;
 
-async function setup(saved?: object) {
+async function setup(saved?: object, place: Partial<PublicEstablishment> = {}) {
   localStorage.clear();
   if (saved) localStorage.setItem(KEY, JSON.stringify(saved));
 
@@ -35,7 +38,7 @@ async function setup(saved?: object) {
       provideHttpClientTesting(),
       {
         provide: ActivatedRoute,
-        useValue: { snapshot: { paramMap: convertToParamMap({ slug: 'los-llanos' }) }, data: of({ page: { page } }) },
+        useValue: { snapshot: { paramMap: convertToParamMap({ slug: 'los-llanos' }) }, data: of({ page: { page: { ...page, establishment: { ...page.establishment, ...place } } } }) },
       },
     ],
   }).compileComponents();
@@ -150,5 +153,64 @@ describe('BookingPage', () => {
     expect(text()).toContain('Tus reservas aquí');
     const links = Array.from(el.querySelectorAll<HTMLAnchorElement>('a[href^="/r/"]')).map((a) => a.getAttribute('href'));
     expect(links).toEqual(['/r/futura']);
+  });
+
+  describe('información del lugar', () => {
+    const place: Partial<PublicEstablishment> = {
+      address: 'Calle 30 # 20-15',
+      mapsUrl: null,
+      description: 'Tres canchas con techo.',
+      amenities: ['PARKING', 'SHOWERS'],
+      cancellationPolicy: 'Cancela gratis hasta 6 horas antes.',
+      hours: [
+        { weekday: 1, opens: '06:00', closes: '22:00' },
+        { weekday: 6, opens: '08:00', closes: '20:00' },
+      ],
+    };
+    const link = (el: HTMLElement, text: string) =>
+      Array.from(el.querySelectorAll<HTMLAnchorElement>('a')).find((a) => a.textContent?.includes(text));
+
+    it('muestra dirección, descripción, servicios, horario y regla de cancelación', async () => {
+      const { el, text } = await setup(undefined, place);
+      expect(text()).toContain('Calle 30 # 20-15');
+      expect(text()).toContain('Sobre el lugar');
+      expect(text()).toContain('Tres canchas con techo.');
+      expect(text()).toContain('Parqueadero');
+      expect(text()).toContain('Duchas');
+      expect(text()).toMatch(/Lunes\s*6:00 am a 10:00 pm/);
+      expect(text()).toMatch(/Sábado\s*8:00 am a 8:00 pm/);
+      expect(text()).toMatch(/Domingo\s*Cerrado/);
+      expect(text()).toContain('Cancela gratis hasta 6 horas antes.');
+      expect(el.querySelector('#sobre-el-lugar')).toBeTruthy();
+    });
+
+    it('«Cómo llegar» busca la dirección en Google Maps, o usa el enlace del dueño si lo hay', async () => {
+      const first = await setup(undefined, place);
+      expect(link(first.el, 'Cómo llegar')!.href).toBe(
+        'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Calle 30 # 20-15, Yopal'),
+      );
+      TestBed.resetTestingModule();
+
+      const second = await setup(undefined, { ...place, mapsUrl: 'https://maps.app.goo.gl/AbC123' });
+      expect(link(second.el, 'Cómo llegar')!.href).toBe('https://maps.app.goo.gl/AbC123');
+    });
+
+    it('el botón de WhatsApp abre un chat con el establecimiento', async () => {
+      const { el } = await setup(undefined, place);
+      expect(link(el, 'WhatsApp')!.href).toMatch(/^https:\/\/wa\.me\/573101234567\?text=/);
+    });
+
+    it('la regla de cancelación también se ve al pedir la reserva', async () => {
+      const { el, press } = await setup(undefined, place);
+      await press('7:00 pm');
+      expect(el.querySelector('form')!.textContent).toContain('Si necesitas cancelar');
+    });
+
+    it('sin información, no muestra la sección ni el botón para llegar', async () => {
+      const { el, text } = await setup(undefined, { phone: null });
+      expect(text()).not.toContain('Sobre el lugar');
+      expect(link(el, 'Cómo llegar')).toBeUndefined();
+      expect(link(el, 'WhatsApp')).toBeUndefined();
+    });
   });
 });

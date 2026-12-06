@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, 
 import type { WritableSignal } from '@angular/core';
 import { friendlyError } from '../core/api';
 import { AuthService } from '../core/auth';
-import { normalizePhone, timeToMin, to12h } from '../core/format';
-import type { OpeningHour } from '../core/models';
+import { AMENITY_LABEL, normalizePhone, timeToMin, to12h } from '../core/format';
+import type { Amenity, OpeningHour } from '../core/models';
 import { OwnerApi } from '../core/owner-api';
 import { WEEK, timeOptions, withCurrent } from './schedule';
 
@@ -47,6 +47,49 @@ const DEFAULT_CLOSES = '22:00';
         }
         <button type="submit" class="btn-primary mt-5" [disabled]="savingData() || name().trim().length < 2">
           {{ savingData() ? 'Guardando…' : 'Guardar datos' }}
+        </button>
+      </form>
+
+      <form class="rounded-2xl border border-line bg-white p-5" (submit)="$event.preventDefault(); savePlace()">
+        <h2 class="text-lg font-extrabold">Tu página pública</h2>
+        <p class="mt-1 text-sm text-muted">Lo que ven los jugadores antes de reservar. Todo es opcional.</p>
+
+        <label class="mt-4 block text-sm font-bold" for="est-address">Dirección</label>
+        <input id="est-address" class="field mt-1" maxlength="150" placeholder="Calle 30 # 20-15, barrio El Bicentenario" [value]="address()" (input)="onPlaceInput(address, $event)" />
+
+        <label class="mt-4 block text-sm font-bold" for="est-maps">Enlace de Google Maps</label>
+        <input id="est-maps" class="field mt-1" type="url" inputmode="url" placeholder="https://maps.app.goo.gl/…" [value]="mapsUrl()" (input)="onPlaceInput(mapsUrl, $event)" />
+        <p class="mt-1 text-xs text-muted">
+          En Google Maps busca tu cancha, toca «Compartir» y pega aquí el enlace. Si lo dejas vacío, el botón «Cómo llegar» busca tu dirección.
+        </p>
+
+        <label class="mt-4 block text-sm font-bold" for="est-description">Descripción</label>
+        <textarea id="est-description" class="field mt-1 min-h-24 py-3" maxlength="500" placeholder="Tres canchas sintéticas de fútbol 5 con techo." [value]="description()" (input)="onPlaceInput(description, $event)"></textarea>
+
+        <fieldset class="mt-4">
+          <legend class="text-sm font-bold">Servicios</legend>
+          <div class="mt-2 grid grid-cols-2 gap-2">
+            @for (a of amenityOptions; track a) {
+              <label class="flex min-h-11 items-center gap-3 rounded-xl border border-line px-3 text-sm font-bold">
+                <input type="checkbox" class="size-5 accent-ink" [checked]="amenities().includes(a)" (change)="toggleAmenity(a)" />
+                {{ amenityLabel[a] }}
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        <label class="mt-4 block text-sm font-bold" for="est-cancel">Regla de cancelación</label>
+        <textarea id="est-cancel" class="field mt-1 min-h-20 py-3" maxlength="300" placeholder="Cancela gratis hasta 6 horas antes. Después, el abono no se devuelve." [value]="cancellation()" (input)="onPlaceInput(cancellation, $event)"></textarea>
+        <p class="mt-1 text-xs text-muted">El jugador la ve antes de pedir la reserva.</p>
+
+        @if (placeError()) {
+          <p role="alert" class="mt-4 rounded-xl bg-soft p-3 text-sm font-semibold text-danger">{{ placeError() }}</p>
+        }
+        @if (placeSaved()) {
+          <p role="status" class="mt-4 rounded-xl bg-lime-soft p-3 text-sm font-bold">Página actualizada.</p>
+        }
+        <button type="submit" class="btn-primary mt-5" [disabled]="savingPlace()">
+          {{ savingPlace() ? 'Guardando…' : 'Guardar página' }}
         </button>
       </form>
 
@@ -118,6 +161,17 @@ export class Settings {
   protected readonly dataError = signal('');
   protected readonly dataSaved = signal(false);
 
+  protected readonly amenityLabel = AMENITY_LABEL;
+  protected readonly amenityOptions = Object.keys(AMENITY_LABEL) as Amenity[];
+  protected readonly address = linkedSignal(() => this.auth.establishment()?.address ?? '');
+  protected readonly mapsUrl = linkedSignal(() => this.auth.establishment()?.mapsUrl ?? '');
+  protected readonly description = linkedSignal(() => this.auth.establishment()?.description ?? '');
+  protected readonly amenities = linkedSignal<Amenity[]>(() => this.auth.establishment()?.amenities ?? []);
+  protected readonly cancellation = linkedSignal(() => this.auth.establishment()?.cancellationPolicy ?? '');
+  protected readonly savingPlace = signal(false);
+  protected readonly placeError = signal('');
+  protected readonly placeSaved = signal(false);
+
   protected readonly days = signal<DayDraft[]>(
     WEEK.map((d) => ({ weekday: d.value, label: d.long, open: false, opens: DEFAULT_OPENS, closes: DEFAULT_CLOSES })),
   );
@@ -182,6 +236,45 @@ export class Settings {
           this.savingData.set(false);
           const field = Object.values(e.fields)[0];
           this.dataError.set(field ? `${e.message}: ${field}` : e.message);
+        },
+      });
+  }
+
+  protected onPlaceInput(target: WritableSignal<string>, event: Event) {
+    target.set((event.target as HTMLInputElement | HTMLTextAreaElement).value);
+    this.placeSaved.set(false);
+  }
+
+  protected toggleAmenity(amenity: Amenity) {
+    this.amenities.update((list) => (list.includes(amenity) ? list.filter((a) => a !== amenity) : [...list, amenity]));
+    this.placeSaved.set(false);
+  }
+
+  protected savePlace() {
+    if (this.savingPlace()) return;
+    this.savingPlace.set(true);
+    this.placeError.set('');
+    this.placeSaved.set(false);
+    this.api
+      .updateEstablishment({
+        address: this.address().trim() || null,
+        mapsUrl: this.mapsUrl().trim() || null,
+        description: this.description().trim() || null,
+        // En el orden de la lista, no en el que se marcaron.
+        amenities: this.amenityOptions.filter((a) => this.amenities().includes(a)),
+        cancellationPolicy: this.cancellation().trim() || null,
+      })
+      .subscribe({
+        next: (establishment) => {
+          this.auth.setEstablishment(establishment);
+          this.savingPlace.set(false);
+          this.placeSaved.set(true);
+        },
+        error: (err: unknown) => {
+          const e = friendlyError(err);
+          this.savingPlace.set(false);
+          const field = Object.values(e.fields)[0];
+          this.placeError.set(field ?? e.message);
         },
       });
   }

@@ -12,7 +12,7 @@ import { session } from './session';
 
 const me: Me = {
   user: { id: 'u1', name: 'Diana', email: 'diana@test.com', role: 'OWNER', establishmentId: 'e1' },
-  establishment: { id: 'e1', slug: 'los-llanos', name: 'Complejo Los Llanos', city: 'Yopal', phone: null, timezone: 'America/Bogota', paymentInstructions: null },
+  establishment: { id: 'e1', slug: 'los-llanos', name: 'Complejo Los Llanos', city: 'Yopal', phone: null, timezone: 'America/Bogota', paymentInstructions: null, address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null },
 };
 
 function setup() {

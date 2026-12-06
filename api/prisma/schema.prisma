@@ -12,6 +12,17 @@ enum Role {
   STAFF
 }
 
+/// Servicios del establecimiento que se muestran en su página.
+enum Amenity {
+  PARKING
+  LIGHTING
+  SHOWERS
+  LOCKERS
+  CAFETERIA
+  WIFI
+  STANDS
+}
+
 enum Sport {
   FOOTBALL
   VOLLEYBALL
@@ -45,14 +56,20 @@ enum PaymentChoice {
 
 /// Un establecimiento (el cliente que paga la suscripción). Es el "inquilino" de todo lo demás.
 model Establishment {
-  id                  String   @id @default(uuid())
-  slug                String   @unique
+  id                  String    @id @default(uuid())
+  slug                String    @unique
   name                String
-  city                String   @default("Yopal")
+  city                String    @default("Yopal")
   phone               String?
-  timezone            String   @default("America/Bogota")
+  timezone            String    @default("America/Bogota")
   paymentInstructions String?
-  createdAt           DateTime @default(now())
+  // Lo que ve el jugador en la página pública.
+  address             String?
+  mapsUrl             String?
+  description         String?
+  amenities           Amenity[] @default([])
+  cancellationPolicy  String?
+  createdAt           DateTime  @default(now())
 
   users     User[]
   courts    Court[]
@@ -95,17 +112,17 @@ model OpeningHour {
 }
 
 model Court {
-  id               String  @id @default(uuid())
+  id               String   @id @default(uuid())
   establishmentId  String
   name             String
   sport            Sport
   surface          String?
-  slotMinutes      Int     @default(60)
-  active           Boolean @default(true)
-  allowDeposit     Boolean @default(true)
+  slotMinutes      Int      @default(60)
+  active           Boolean  @default(true)
+  allowDeposit     Boolean  @default(true)
   depositAmount    Int?
-  allowFullPayment Boolean @default(true)
-  sortOrder        Int     @default(0)
+  allowFullPayment Boolean  @default(true)
+  sortOrder        Int      @default(0)
   createdAt        DateTime @default(now())
 
   establishment Establishment @relation(fields: [establishmentId], references: [id])

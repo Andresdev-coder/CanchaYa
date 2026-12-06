@@ -9,7 +9,7 @@ import { Settings } from './settings';
 const api = environment.apiUrl;
 const establishment: Establishment = {
   id: 'e1', slug: 'los-llanos', name: 'Complejo Los Llanos', city: 'Yopal', phone: null,
-  timezone: 'America/Bogota', paymentInstructions: null,
+  timezone: 'America/Bogota', paymentInstructions: null, address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null,
 };
 const weekdays: OpeningHour[] = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, opens: '06:00', closes: '22:00' }));
 
@@ -96,11 +96,67 @@ describe('Mi establecimiento', () => {
     expect(el.textContent).toContain('Teléfono inválido');
   });
 
+  it('guarda la página pública: dirección, mapa, descripción, servicios y cancelación', async () => {
+    const { el, auth, http, type, submit } = await setup();
+    await type('#est-address', ' Calle 30 # 20-15 ');
+    await type('#est-maps', 'https://maps.app.goo.gl/AbC123');
+    await type('#est-description', 'Tres canchas con techo.');
+    await type('#est-cancel', 'Cancela gratis hasta 6 horas antes.');
+    const check = (label: string) =>
+      Array.from(el.querySelectorAll('label')).find((l) => l.textContent?.includes(label))!.querySelector('input')!;
+    // Se marcan en desorden; se mandan en el orden de la lista.
+    check('Duchas').click();
+    check('Parqueadero').click();
+    await settle();
+    await submit(1);
+
+    const req = http.expectOne(`${api}/establishment`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({
+      address: 'Calle 30 # 20-15',
+      mapsUrl: 'https://maps.app.goo.gl/AbC123',
+      description: 'Tres canchas con techo.',
+      amenities: ['PARKING', 'SHOWERS'],
+      cancellationPolicy: 'Cancela gratis hasta 6 horas antes.',
+    });
+    req.flush({ ...establishment, address: 'Calle 30 # 20-15', amenities: ['PARKING', 'SHOWERS'] });
+    await settle();
+
+    expect(auth.establishment()?.address).toBe('Calle 30 # 20-15');
+    expect(el.textContent).toContain('Página actualizada');
+  });
+
+  it('la página pública muestra lo guardado y manda vacíos como null', async () => {
+    const { el, auth, http, submit } = await setup();
+    auth.setEstablishment({ ...establishment, address: 'Calle 30', amenities: ['WIFI'] });
+    await settle();
+    expect(el.querySelector<HTMLInputElement>('#est-address')!.value).toBe('Calle 30');
+    const wifi = Array.from(el.querySelectorAll('label')).find((l) => l.textContent?.includes('Wifi'))!.querySelector('input')!;
+    expect(wifi.checked).toBe(true);
+
+    await submit(1);
+    expect(http.expectOne(`${api}/establishment`).request.body).toEqual({
+      address: 'Calle 30', mapsUrl: null, description: null, amenities: ['WIFI'], cancellationPolicy: null,
+    });
+  });
+
+  it('si el enlace del mapa no es de Google Maps, explica por qué', async () => {
+    const { el, http, type, submit } = await setup();
+    await type('#est-maps', 'https://sitio-falso.com');
+    await submit(1);
+    http.expectOne(`${api}/establishment`).flush(
+      { message: 'Datos inválidos', errors: [{ field: 'mapsUrl', message: 'Pega un enlace de Google Maps' }] },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+    expect(el.textContent).toContain('Pega un enlace de Google Maps');
+  });
+
   it('guarda el horario mandando solo los días abiertos', async () => {
     const { el, http, submit, dayRow } = await setup();
     dayRow('Sábado').querySelector<HTMLInputElement>('input[type=checkbox]')!.click(); // se abre
     dayRow('Lunes').querySelector<HTMLInputElement>('input[type=checkbox]')!.click(); // se cierra
-    await submit(1);
+    await submit(2);
 
     const req = http.expectOne(`${api}/establishment/hours`);
     expect(req.request.method).toBe('PUT');
@@ -116,7 +172,7 @@ describe('Mi establecimiento', () => {
     const { el, http, submit } = await setup();
     const button = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('mismo horario'))!;
     button.click();
-    await submit(1);
+    await submit(2);
     const days = (http.expectOne(`${api}/establishment/hours`).request.body as { days: OpeningHour[] }).days;
     expect(days).toHaveLength(7);
   });

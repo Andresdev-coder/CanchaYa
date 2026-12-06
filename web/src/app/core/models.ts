@@ -2,6 +2,16 @@ export type Sport = 'FOOTBALL' | 'VOLLEYBALL' | 'TENNIS' | 'OTHER';
 export type PaymentChoice = 'AT_COURT' | 'DEPOSIT' | 'FULL';
 export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'NO_SHOW' | 'COMPLETED';
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
+export type Amenity = 'PARKING' | 'LIGHTING' | 'SHOWERS' | 'LOCKERS' | 'CAFETERIA' | 'WIFI' | 'STANDS';
+
+/** Lo que el jugador ve del lugar: dónde queda, cómo es y qué pasa si cancela. */
+export interface PlaceInfo {
+  address: string | null;
+  mapsUrl: string | null;
+  description: string | null;
+  amenities: Amenity[];
+  cancellationPolicy: string | null;
+}
 
 export interface Court {
   id: string;
@@ -21,8 +31,12 @@ export interface EstablishmentInfo {
   phone: string | null;
 }
 
+export interface PublicEstablishment extends EstablishmentInfo, PlaceInfo {
+  hours: OpeningHour[];
+}
+
 export interface PublicPage {
-  establishment: EstablishmentInfo;
+  establishment: PublicEstablishment;
   courts: Court[];
 }
 
@@ -100,7 +114,7 @@ export interface SessionUser {
   establishmentId: string;
 }
 
-export interface Establishment {
+export interface Establishment extends PlaceInfo {
   id: string;
   slug: string;
   name: string;
@@ -210,7 +224,7 @@ export interface CourtBody {
   active?: boolean;
 }
 
-export interface EstablishmentPatch {
+export interface EstablishmentPatch extends Partial<PlaceInfo> {
   name?: string;
   phone?: string | null;
   paymentInstructions?: string | null;

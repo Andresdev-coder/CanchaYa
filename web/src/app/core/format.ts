@@ -1,4 +1,4 @@
-import type { PaymentChoice, Sport } from './models';
+import type { Amenity, PaymentChoice, Sport } from './models';
 
 const TZ = 'America/Bogota';
 
@@ -28,6 +28,23 @@ export const SPORT_LABEL: Record<Sport, string> = {
   TENNIS: 'Tenis',
   OTHER: 'Otro',
 };
+
+export const AMENITY_LABEL: Record<Amenity, string> = {
+  PARKING: 'Parqueadero',
+  LIGHTING: 'Iluminación nocturna',
+  SHOWERS: 'Duchas',
+  LOCKERS: 'Casilleros',
+  CAFETERIA: 'Cafetería',
+  WIFI: 'Wifi',
+  STANDS: 'Graderías',
+};
+
+/** El enlace para llegar: el que pegó el dueño o, si no hay, una búsqueda de la dirección en Google Maps. */
+export function mapsLink(place: { address: string | null; mapsUrl: string | null; city: string }) {
+  if (place.mapsUrl) return place.mapsUrl;
+  if (!place.address) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.address}, ${place.city}`)}`;
+}
 
 export const PAYMENT_LABEL: Record<PaymentChoice, string> = {
   AT_COURT: 'En la cancha',

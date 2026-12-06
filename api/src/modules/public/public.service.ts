@@ -11,6 +11,8 @@ import { checkBookableDate } from "../bookings/slots";
 import { createPublicBookingSchema } from "./public.schemas";
 import type { Payment } from "../../generated/prisma/client";
 import { summarize } from "../bookings/payment-summary";
+import { placeInfo } from "../establishments/establishments.service";
+import { getHours } from "../establishments/hours.service";
 
 async function findEstablishment(slug: string) {
   const establishment = await prisma.establishment.findUnique({ where: { slug } });
@@ -26,16 +28,21 @@ async function findCourt(establishmentId: string, courtId: string) {
 
 export async function getPage(slug: string) {
   const establishment = await findEstablishment(slug);
-  const courts = await prisma.court.findMany({
-    where: { establishmentId: establishment.id, active: true },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-  });
+  const [courts, hours] = await Promise.all([
+    prisma.court.findMany({
+      where: { establishmentId: establishment.id, active: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    }),
+    getHours(establishment.id),
+  ]);
   return {
     establishment: {
       slug: establishment.slug,
       name: establishment.name,
       city: establishment.city,
       phone: establishment.phone,
+      ...placeInfo(establishment),
+      hours,
     },
     courts: courts.map((c) => ({
       id: c.id,

@@ -6,17 +6,21 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, startWith, switchMap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Api, friendlyError } from '../core/api';
+import { WEEK } from '../owner/schedule';
 import {
+  AMENITY_LABEL,
   SPORT_LABEL,
   formatClock,
   formatCOP,
   formatShortDay,
   initials,
   isMobilePhone,
+  mapsLink,
   nextDays,
   normalizePhone,
   slotLabel,
   to12h,
+  waLink,
 } from '../core/format';
 import type { PageResult, PaymentChoice, PublicPage, Slot, Sport } from '../core/models';
 import { player, type SavedBooking } from '../core/player';
@@ -40,9 +44,25 @@ type SlotsState =
           </div>
           <div class="min-w-0">
             <p class="truncate font-extrabold">{{ p.establishment.name }}</p>
-            <p class="text-sm text-muted">{{ p.establishment.city }}</p>
+            <p class="text-sm text-muted">
+              @if (p.establishment.address) {
+                {{ p.establishment.address }} ·
+              }
+              {{ p.establishment.city }}
+            </p>
           </div>
         </header>
+
+        @if (directions() || whatsapp()) {
+          <div class="mt-4 flex gap-2">
+            @if (directions(); as url) {
+              <a class="chip inline-flex flex-1 items-center justify-center" [href]="url" target="_blank" rel="noopener">Cómo llegar</a>
+            }
+            @if (whatsapp(); as url) {
+              <a class="chip inline-flex flex-1 items-center justify-center" [href]="url" target="_blank" rel="noopener">WhatsApp</a>
+            }
+          </div>
+        }
 
         @if (myBookings().length > 0) {
           <section class="mt-6 rounded-2xl border border-line bg-white p-4" aria-labelledby="mis-reservas">
@@ -158,6 +178,12 @@ type SlotsState =
                 }
               </div>
 
+              @if (p.establishment.cancellationPolicy) {
+                <p class="mt-5 rounded-xl bg-paper p-3 text-sm">
+                  <span class="font-bold">Si necesitas cancelar:</span> {{ p.establishment.cancellationPolicy }}
+                </p>
+              }
+
               @if (knownPlayer()) {
                 <div class="mt-5 flex items-center justify-between gap-3 rounded-xl bg-paper p-3">
                   <p class="min-w-0 text-sm">
@@ -214,6 +240,37 @@ type SlotsState =
             </div>
           }
         }
+
+        @if (hasAbout()) {
+          <section class="mt-12" aria-labelledby="sobre-el-lugar">
+            <h2 id="sobre-el-lugar" class="text-xl font-extrabold">Sobre el lugar</h2>
+            @if (p.establishment.description) {
+              <p class="mt-2 whitespace-pre-line text-muted">{{ p.establishment.description }}</p>
+            }
+            @if (p.establishment.amenities.length > 0) {
+              <ul class="mt-4 flex flex-wrap gap-2" aria-label="Servicios">
+                @for (a of p.establishment.amenities; track a) {
+                  <li class="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-bold">{{ amenityLabel[a] }}</li>
+                }
+              </ul>
+            }
+            @if (schedule().length > 0) {
+              <h3 class="label">Horario de atención</h3>
+              <dl class="rounded-2xl border border-line bg-white px-4 py-1">
+                @for (d of schedule(); track d.label) {
+                  <div class="flex justify-between gap-4 border-b border-line py-2.5 text-sm last:border-0">
+                    <dt class="font-bold">{{ d.label }}</dt>
+                    <dd [class.text-muted]="!d.hours">{{ d.hours ?? 'Cerrado' }}</dd>
+                  </div>
+                }
+              </dl>
+            }
+            @if (p.establishment.cancellationPolicy) {
+              <h3 class="label">Cancelaciones</h3>
+              <p class="text-sm">{{ p.establishment.cancellationPolicy }}</p>
+            }
+          </section>
+        }
       } @else {
         <div class="py-24 text-center">
           <h1 class="text-2xl font-extrabold">
@@ -238,6 +295,7 @@ export class BookingPage {
   private readonly slug = this.route.snapshot.paramMap.get('slug') ?? '';
 
   protected readonly sportLabel = SPORT_LABEL;
+  protected readonly amenityLabel = AMENITY_LABEL;
   protected readonly initials = initials;
   protected readonly to12h = to12h;
   protected readonly slotLabel = slotLabel;
@@ -254,6 +312,28 @@ export class BookingPage {
   protected readonly unavailable = computed(() => {
     const r = this.result();
     return 'error' in r && r.error === 'unavailable';
+  });
+
+  protected readonly directions = computed(() => {
+    const e = this.page()?.establishment;
+    return e ? mapsLink(e) : null;
+  });
+  protected readonly whatsapp = computed(() => {
+    const e = this.page()?.establishment;
+    return e ? waLink(e.phone, `Hola, vi la página de reservas de ${e.name}.`) : null;
+  });
+  /** El horario de lunes a domingo. Si el lugar no tiene ninguno configurado, no se muestra. */
+  protected readonly schedule = computed(() => {
+    const hours = this.page()?.establishment.hours ?? [];
+    if (hours.length === 0) return [];
+    return WEEK.map((d) => {
+      const h = hours.find((x) => x.weekday === d.value);
+      return { label: d.long, hours: h ? `${to12h(h.opens)} a ${to12h(h.closes)}` : null };
+    });
+  });
+  protected readonly hasAbout = computed(() => {
+    const e = this.page()?.establishment;
+    return !!e && (!!e.description || e.amenities.length > 0 || e.hours.length > 0 || !!e.cancellationPolicy);
   });
 
   // Lo que la persona eligió. Lo que se usa de verdad (deporte, cancha) se calcula a partir de esto.

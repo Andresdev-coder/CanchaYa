@@ -22,7 +22,7 @@ async function setup(members: TeamMember[] = [owner, member()]) {
   }).compileComponents();
   TestBed.inject(AuthService).me.set({
     user: { id: 'u1', name: 'Diana Restrepo', email: 'diana@test.com', role: 'OWNER', establishmentId: 'e1' },
-    establishment: { id: 'e1', slug: 'los-llanos', name: 'Los Llanos', city: 'Yopal', phone: null, timezone: 'America/Bogota', paymentInstructions: null },
+    establishment: { id: 'e1', slug: 'los-llanos', name: 'Los Llanos', city: 'Yopal', phone: null, timezone: 'America/Bogota', paymentInstructions: null, address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null },
   });
   const fixture = TestBed.createComponent(Team);
   current = fixture;

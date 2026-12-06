@@ -29,6 +29,36 @@ describe("página pública", () => {
     expect(JSON.stringify(res.body)).not.toContain("Nequi");
   });
 
+  it("muestra la información del lugar y su horario de atención", async () => {
+    const { owner } = await bookableTenant();
+    ok(
+      await http.patch(owner.token, "/establishment", {
+        phone: "3101234567",
+        address: "Calle 30 # 20-15",
+        mapsUrl: "https://maps.app.goo.gl/AbC123",
+        description: "Canchas con techo.",
+        amenities: ["PARKING", "SHOWERS"],
+        cancellationPolicy: "Cancela gratis hasta 6 horas antes.",
+      }),
+      200,
+    );
+
+    const { establishment } = (await request(app).get(`/public/${owner.slug}`)).body;
+    expect(establishment).toMatchObject({
+      phone: "3101234567",
+      address: "Calle 30 # 20-15",
+      mapsUrl: "https://maps.app.goo.gl/AbC123",
+      description: "Canchas con techo.",
+      amenities: ["PARKING", "SHOWERS"],
+      cancellationPolicy: "Cancela gratis hasta 6 horas antes.",
+    });
+    expect(establishment.hours).toHaveLength(7);
+    expect(establishment.hours[0]).toEqual({ weekday: 0, opens: expect.any(String), closes: expect.any(String) });
+    // Lo interno del establecimiento no se publica.
+    expect(establishment).not.toHaveProperty("id");
+    expect(establishment).not.toHaveProperty("paymentInstructions");
+  });
+
   it("no muestra las canchas inactivas", async () => {
     const { owner, court } = await bookableTenant();
     ok(await http.patch(owner.token, `/courts/${court.id}`, { active: false }), 200);
