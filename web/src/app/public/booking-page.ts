@@ -303,7 +303,7 @@ export class BookingPage {
     this.meta.updateTag({ property: 'og:title', content: title });
     this.meta.updateTag({ property: 'og:description', content: description });
     this.meta.updateTag({ property: 'og:url', content: `${environment.siteUrl}/${p.establishment.slug}` });
-    this.meta.updateTag({ property: 'og:image', content: `${environment.siteUrl}/og-default.png` });
+    this.meta.updateTag({ property: 'og:image', content: `${environment.siteUrl}/og-default.png?v=2` }); // ?v= cambia al cambiar la imagen: WhatsApp guarda la anterior
     this.meta.updateTag({ name: 'twitter:card', content: 'summary_large_image' });
   }
 
