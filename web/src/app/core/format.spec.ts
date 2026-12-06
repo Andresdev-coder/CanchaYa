@@ -1,8 +1,15 @@
-import { addDays, formatClock, formatCOP, initials, isMobilePhone, nextDays, normalizePhone, slotLabel, to12h, waLink } from './format';
+import { addDays, formatClock, formatCOP, initials, moneyDigits, isMobilePhone, nextDays, normalizePhone, slotLabel, to12h, waLink } from './format';
 
 const plain = (text: string) => text.replace(/\s/g, ' ');
 
 describe('formato', () => {
+  it('lee los pesos como los escribe la gente', () => {
+    expect(moneyDigits('30.000')).toBe('30000');
+    expect(moneyDigits('$ 30 000')).toBe('30000');
+    expect(moneyDigits('30000')).toBe('30000');
+    expect(moneyDigits('abc')).toBe('');
+  });
+
   it('muestra los pesos colombianos sin decimales', () => {
     expect(plain(formatCOP(90000))).toBe('$ 90.000');
   });

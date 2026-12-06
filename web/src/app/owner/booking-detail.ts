@@ -3,7 +3,7 @@ import type { WritableSignal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { friendlyError } from '../core/api';
 import { AuthService } from '../core/auth';
-import { PAYMENT_LABEL, SPORT_LABEL, capitalize, formatClock, formatCOP, formatLongDate, waLink } from '../core/format';
+import { PAYMENT_LABEL, SPORT_LABEL, capitalize, formatClock, formatCOP, formatLongDate, readMoney, waLink } from '../core/format';
 import type { BookingStatus, OwnerBooking, PaymentMethod } from '../core/models';
 import { OwnerApi } from '../core/owner-api';
 
@@ -74,7 +74,7 @@ type Mode = 'none' | 'pay' | 'cancel' | 'void';
           @case ('pay') {
             <form class="space-y-3 rounded-2xl border border-line p-4" (submit)="$event.preventDefault(); submitPay()">
               <label class="block text-sm font-bold" for="amount">Valor</label>
-              <input id="amount" class="field" type="number" inputmode="numeric" min="1" [value]="amount()" (input)="onInput(amount, $event)" />
+              <input id="amount" class="field" type="text" inputmode="numeric" autocomplete="off" [value]="amount()" (input)="amount.set(readMoney($event))" />
               <div class="grid grid-cols-2 gap-2">
                 <button type="button" class="chip" [attr.aria-pressed]="method() === 'CASH'" (click)="method.set('CASH')">Efectivo</button>
                 <button type="button" class="chip" [attr.aria-pressed]="method() === 'TRANSFER'" (click)="method.set('TRANSFER')">Transferencia</button>
@@ -141,6 +141,7 @@ export class BookingDetail {
   protected readonly mode = signal<Mode>('none');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly readMoney = readMoney;
   protected readonly amount = signal('');
   protected readonly method = signal<PaymentMethod>('CASH');
   protected readonly note = signal('');

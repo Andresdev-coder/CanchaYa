@@ -153,7 +153,8 @@ describe('Agenda', () => {
 
     const amount = el.querySelector<HTMLInputElement>('#amount')!;
     expect(amount.value).toBe('90000'); // por defecto, lo que falta
-    amount.value = '30000';
+    expect(amount.type).toBe('text'); // no type="number": la rueda del ratón cambiaría el valor sin avisar
+    amount.value = '30.000';
     amount.dispatchEvent(new Event('input'));
     await press(fixture, 'Transferencia');
     await press(fixture, 'Guardar pago');

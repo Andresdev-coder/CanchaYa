@@ -5,6 +5,23 @@ const TZ = 'America/Bogota';
 const cop = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 export const formatCOP = (value: number) => cop.format(value);
 
+/**
+ * Un valor en pesos tal como lo escribe la gente: "30.000", "$30000" o "30 000" quedan en "30000".
+ * Los campos de dinero son de texto y no `type="number"`: en esos, la rueda del ratón o las flechas
+ * cambian el valor sin que nadie lo note (así un abono de 30.000 se guardó como 29.998).
+ */
+export function moneyDigits(text: string) {
+  return text.replace(/\D/g, '');
+}
+
+/** Para el `(input)` de un campo de dinero: deja solo los dígitos, también en lo que se ve. */
+export function readMoney(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const digits = moneyDigits(input.value);
+  if (input.value !== digits) input.value = digits;
+  return digits;
+}
+
 export const SPORT_LABEL: Record<Sport, string> = {
   FOOTBALL: 'Fútbol',
   VOLLEYBALL: 'Voleibol',

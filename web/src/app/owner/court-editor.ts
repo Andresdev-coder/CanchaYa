@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import type { WritableSignal } from '@angular/core';
 import { switchMap, tap } from 'rxjs';
 import { friendlyError } from '../core/api';
-import { SPORT_LABEL, to12h } from '../core/format';
+import { SPORT_LABEL, readMoney, to12h } from '../core/format';
 import type { CourtBody, OwnerCourt, PriceRule, Sport } from '../core/models';
 import { OwnerApi } from '../core/owner-api';
 import { WEEK, timeOptions, validateRules, withCurrent } from './schedule';
@@ -79,7 +79,7 @@ const SLOTS = [
           </label>
           @if (allowDeposit()) {
             <label class="block text-sm font-bold" for="court-deposit">Valor del abono</label>
-            <input id="court-deposit" class="field" type="number" inputmode="numeric" min="1" placeholder="30000" [value]="depositAmount()" (input)="onInput(depositAmount, $event)" />
+            <input id="court-deposit" class="field" type="text" inputmode="numeric" autocomplete="off" placeholder="30000" [value]="depositAmount()" (input)="depositAmount.set(readMoney($event))" />
           }
           <label class="flex items-center gap-3 font-semibold">
             <input type="checkbox" class="size-5 accent-ink" [checked]="allowFull()" (change)="allowFull.set(!allowFull())" />
@@ -124,7 +124,7 @@ const SLOTS = [
                 <div class="mt-3 flex items-end gap-2">
                   <label class="flex-1 text-xs font-bold text-muted">
                     Precio por hora
-                    <input class="field mt-1 min-h-11" type="number" inputmode="numeric" min="1" placeholder="70000" [value]="r.price" (input)="setPrice(r.key, $event)" />
+                    <input class="field mt-1 min-h-11" type="text" inputmode="numeric" autocomplete="off" placeholder="70000" [value]="r.price" (input)="setPrice(r.key, $event)" />
                   </label>
                   <button type="button" class="min-h-11 px-3 text-sm font-bold text-danger" (click)="removeRule(r.key)">Quitar</button>
                 </div>
@@ -173,6 +173,7 @@ export class CourtEditor {
   protected readonly surface = linkedSignal(() => this.court()?.surface ?? '');
   protected readonly slotMinutes = linkedSignal(() => this.court()?.slotMinutes ?? 60);
   protected readonly allowDeposit = linkedSignal(() => this.court()?.allowDeposit ?? true);
+  protected readonly readMoney = readMoney;
   protected readonly depositAmount = linkedSignal(() => {
     const amount = this.court()?.depositAmount;
     return amount ? String(amount) : '';
@@ -218,7 +219,7 @@ export class CourtEditor {
   }
 
   protected setPrice(key: number, event: Event) {
-    this.patchRule(key, { price: (event.target as HTMLInputElement).value });
+    this.patchRule(key, { price: readMoney(event) });
   }
 
   protected addRule() {

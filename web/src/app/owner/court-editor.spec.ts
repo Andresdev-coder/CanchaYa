@@ -110,6 +110,27 @@ describe('CourtEditor', () => {
     expect(create.request.body).toMatchObject({ allowDeposit: false, depositAmount: null });
   });
 
+  it('los valores en pesos aceptan puntos y signos, y se guardan sin ellos; el campo no es numérico', async () => {
+    const { el, type, submit, http } = await setup();
+    const deposit = () => el.querySelector<HTMLInputElement>('#court-deposit')!;
+    // type="number" cambia el valor con la rueda del ratón o las flechas: así un abono de 30.000 quedó en 29.998.
+    expect(deposit().type).toBe('text');
+    expect(deposit().inputMode).toBe('numeric');
+
+    await type('#court-name', 'Cancha 1');
+    await type('#court-deposit', '$ 30.000');
+    expect(deposit().value).toBe('30000');
+    await type('input[placeholder="70000"]', '70.000');
+    expect(el.querySelector<HTMLInputElement>('input[placeholder="70000"]')!.value).toBe('70000');
+    await submit();
+
+    const create = http.expectOne(`${api}/courts`);
+    expect(create.request.body).toMatchObject({ depositAmount: 30000 });
+    create.flush(court({ id: 'nueva' }));
+    const prices = http.expectOne(`${api}/courts/nueva/prices`);
+    expect(prices.request.body.rules[0].pricePerHour).toBe(70000);
+  });
+
   it('editar: muestra lo guardado y manda los cambios a la cancha y a sus tarifas', async () => {
     const { el, type, submit, http, saved } = await setup({ court: court(), prices: [rule(), rule({ id: 'r2', start: '17:00', end: '22:00', pricePerHour: 90000 })] });
     expect(el.textContent).toContain('Editar cancha');
