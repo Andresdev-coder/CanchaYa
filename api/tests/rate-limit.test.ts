@@ -24,6 +24,9 @@ function appWith(options: RateLimitOptions, trustProxy?: number) {
   app.post("/auth/change-password", l.changePassword, (req, res) =>
     req.body?.currentPassword === "bien" ? res.json({}) : res.status(400).json({ message: "La contraseña actual no es correcta" }),
   );
+  app.post("/auth/recover", l.recoverByAccount, l.recoverByIp, (req, res) =>
+    req.body?.code === "bien" ? res.json({ token: "t" }) : res.status(400).json({ message: "El correo o el código de recuperación no son correctos" }),
+  );
   app.get("/public/:slug", l.publicReadByIp, (_req, res) => res.json({}));
   app.post("/public/:slug/bookings", l.bookByEstablishment, l.bookByIp, (req, res) => (req.body?.bad ? res.status(400).json({}) : res.status(201).json({})));
   app.get("/public/bookings/:token", l.linkByIp, (_req, res) => res.json({}));
@@ -35,6 +38,29 @@ const login = (app: express.Express, email: string, password = "mala", ip?: stri
   const req = request(app).post("/auth/login").send({ email, password });
   return ip ? req.set("X-Forwarded-For", ip) : req;
 };
+
+describe("recuperar la cuenta: límites", () => {
+  const recover = (app: express.Express, email: string, code = "mala", ip?: string) => {
+    const req = request(app).post("/auth/recover").send({ email, code, newPassword: "otra-clave-123" });
+    return ip ? req.set("X-Forwarded-For", ip) : req;
+  };
+
+  it("al sexto código equivocado para un mismo correo, bloquea (429), incluso con el código correcto", async () => {
+    const app = appWith({});
+    for (let i = 0; i < 5; i++) expect((await recover(app, "a@test.com")).status).toBe(400);
+    expect((await recover(app, "a@test.com")).status).toBe(429);
+    expect((await recover(app, "a@test.com", "bien")).status).toBe(429);
+    // Otro correo no se ve afectado, y el cupo de ingresar es aparte.
+    expect((await recover(app, "b@test.com")).status).toBe(400);
+    expect((await login(app, "a@test.com")).status).toBe(401);
+  });
+
+  it("por IP, con el proxy medido, corta a los 20 fallos aunque cambie el correo", async () => {
+    const app = appWith({ ipLimits: true }, 1);
+    for (let i = 0; i < 20; i++) expect((await recover(app, `x${i}@test.com`, "mala", "7.7.7.7")).status).toBe(400);
+    expect((await recover(app, "nuevo@test.com", "mala", "7.7.7.7")).status).toBe(429);
+  });
+});
 
 describe("ingreso: límite por cuenta", () => {
   it("el sexto intento fallido de una misma cuenta recibe 429 con el tiempo de espera", async () => {

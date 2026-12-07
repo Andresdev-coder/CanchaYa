@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { authenticate } from "../../middlewares/auth";
+import { authenticate, requireRole } from "../../middlewares/auth";
 import type { RateLimiters } from "../../middlewares/rateLimit";
-import { changePasswordSchema, loginSchema, registerSchema } from "./auth.schemas";
+import { changePasswordSchema, loginSchema, newRecoveryCodeSchema, recoverSchema, registerSchema } from "./auth.schemas";
 import * as service from "./auth.service";
 
 export function authRouter(limiters: RateLimiters) {
@@ -25,6 +25,18 @@ export function authRouter(limiters: RateLimiters) {
   router.post("/change-password", authenticate, limiters.changePassword, async (req, res) => {
     const data = changePasswordSchema.parse(req.body);
     res.json(await service.changePassword(req.user!.id, data));
+  });
+
+  // Sin sesión: correo, código de recuperación y contraseña nueva. Los mismos límites que al ingresar.
+  router.post("/recover", limiters.recoverByAccount, limiters.recoverByIp, async (req, res) => {
+    const data = recoverSchema.parse(req.body);
+    res.json(await service.recover(data));
+  });
+
+  // Un código nuevo reemplaza al anterior. Solo el dueño tiene código.
+  router.post("/recovery-code", authenticate, requireRole("OWNER"), limiters.changePassword, async (req, res) => {
+    const data = newRecoveryCodeSchema.parse(req.body);
+    res.json(await service.createRecoveryCode(req.user!.id, data));
   });
 
   return router;

@@ -22,6 +22,7 @@ import { AuthShell } from './auth-shell';
 
         <label class="label block" for="password">Contraseña</label>
         <input id="password" class="field" type="password" autocomplete="current-password" [value]="password()" (input)="onInput(password, $event)" />
+        <a routerLink="/recuperar" class="mt-2 inline-block text-sm font-bold text-muted underline">¿Olvidaste tu contraseña?</a>
 
         @if (error()) {
           <p role="alert" class="mt-4 rounded-xl bg-white p-3 text-sm font-semibold text-danger">{{ error() }}</p>

@@ -23,7 +23,7 @@ async function setup(hours: OpeningHour[] = weekdays) {
     providers: [provideHttpClient(), provideHttpClientTesting()],
   }).compileComponents();
   const auth = TestBed.inject(AuthService);
-  auth.me.set({ user: { id: 'u1', name: 'Diana', email: 'd@test.com', role: 'OWNER', establishmentId: 'e1' }, establishment });
+  auth.me.set({ user: { id: 'u1', name: 'Diana', email: 'd@test.com', role: 'OWNER', establishmentId: 'e1', hasRecoveryCode: true }, establishment });
 
   const fixture = TestBed.createComponent(Settings);
   current = fixture;

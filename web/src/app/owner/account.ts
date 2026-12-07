@@ -4,9 +4,11 @@ import { friendlyError } from '../core/api';
 import { AuthService } from '../core/auth';
 import { OwnerApi } from '../core/owner-api';
 import { session } from '../core/session';
+import { RecoveryCodeCard } from '../auth/recovery-code-card';
 
 @Component({
   selector: 'app-account',
+  imports: [RecoveryCodeCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-xl space-y-6 p-4 lg:p-8">
@@ -53,6 +55,35 @@ import { session } from '../core/session';
           <p class="mt-2 text-center text-sm text-muted">{{ p }}</p>
         }
       </form>
+
+      @if (auth.isOwner()) {
+        @if (newCode(); as code) {
+          <app-recovery-code-card [code]="code" continueLabel="Listo" (done)="newCode.set(null)" />
+        } @else {
+          <form id="codigo-recuperacion" class="rounded-2xl border border-line bg-white p-5" (submit)="$event.preventDefault(); createCode()">
+            <h2 class="text-lg font-extrabold">Código de recuperación</h2>
+            @if (auth.user()?.hasRecoveryCode) {
+              <p class="mt-1 text-sm text-muted">
+                Ya tienes un código. Si lo perdiste, crea uno nuevo: el anterior dejará de servir.
+              </p>
+            } @else {
+              <p role="alert" class="mt-2 rounded-xl bg-soft p-3 text-sm font-semibold">
+                Aún no tienes código. Sin él, si olvidas tu contraseña no podrás volver a entrar.
+              </p>
+            }
+
+            <label class="mt-4 block text-sm font-bold" for="code-password">Tu contraseña</label>
+            <input id="code-password" class="field mt-1" type="password" autocomplete="current-password" [value]="codePassword()" (input)="onCodeInput($event)" />
+
+            @if (codeError()) {
+              <p role="alert" class="mt-4 rounded-xl bg-soft p-3 text-sm font-semibold text-danger">{{ codeError() }}</p>
+            }
+            <button type="submit" class="btn-primary mt-5" [disabled]="codeBusy() || !codePassword()">
+              {{ codeBusy() ? 'Creando…' : auth.user()?.hasRecoveryCode ? 'Crear un código nuevo' : 'Crear mi código' }}
+            </button>
+          </form>
+        }
+      }
     </section>
   `,
 })
@@ -66,6 +97,12 @@ export class Account {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly done = signal(false);
+
+  protected readonly codePassword = signal('');
+  protected readonly codeBusy = signal(false);
+  protected readonly codeError = signal('');
+  /** El código recién creado: se muestra una sola vez. */
+  protected readonly newCode = signal<string | null>(null);
 
   /** Qué falta para poder guardar. No aparece hasta que la persona empieza a escribir. */
   protected readonly problem = computed(() => {
@@ -83,6 +120,27 @@ export class Account {
   protected onInput(target: WritableSignal<string>, event: Event) {
     target.set((event.target as HTMLInputElement).value);
     this.done.set(false);
+  }
+
+  protected onCodeInput(event: Event) {
+    this.codePassword.set((event.target as HTMLInputElement).value);
+  }
+
+  protected createCode() {
+    if (this.codeBusy() || !this.codePassword()) return;
+    this.codeBusy.set(true);
+    this.codeError.set('');
+    this.auth.createRecoveryCode(this.codePassword()).subscribe({
+      next: (code) => {
+        this.codePassword.set('');
+        this.codeBusy.set(false);
+        this.newCode.set(code);
+      },
+      error: (err: unknown) => {
+        this.codeBusy.set(false);
+        this.codeError.set(friendlyError(err).message);
+      },
+    });
   }
 
   protected submit() {

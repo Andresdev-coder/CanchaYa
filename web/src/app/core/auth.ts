@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
-import type { Establishment, LoginResponse, Me, RegisterBody, RegisterResponse } from './models';
+import type { Establishment, LoginResponse, Me, RecoverResponse, RegisterBody, RegisterResponse } from './models';
 import { session } from './session';
 
 @Injectable({ providedIn: 'root' })
@@ -30,6 +30,22 @@ export class AuthService {
         session.set(r.token);
         this.me.set({ user: r.user, establishment: r.establishment });
       }),
+    );
+  }
+
+  /** Entra con el código de recuperación y pone una contraseña nueva. Responde el código nuevo, para mostrarlo. */
+  recover(email: string, code: string, newPassword: string) {
+    return this.http.post<RecoverResponse>(`${this.base}/auth/recover`, { email, code, newPassword }).pipe(
+      tap((r) => session.set(r.token)),
+      switchMap((r) => this.load().pipe(map(() => r.recoveryCode))),
+    );
+  }
+
+  /** Un código de recuperación nuevo para el dueño; el anterior deja de servir. */
+  createRecoveryCode(password: string) {
+    return this.http.post<{ recoveryCode: string }>(`${this.base}/auth/recovery-code`, { password }).pipe(
+      tap(() => this.me.update((m) => (m ? { ...m, user: { ...m.user, hasRecoveryCode: true } } : m))),
+      map((r) => r.recoveryCode),
     );
   }
 

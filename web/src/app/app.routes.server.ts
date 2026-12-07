@@ -6,6 +6,7 @@ export const serverRoutes: ServerRoute[] = [
   // Ingresar y la zona privada tienen la sesión en el navegador: no se generan en el servidor.
   { path: 'ingresar', renderMode: RenderMode.Client },
   { path: 'registro', renderMode: RenderMode.Client },
+  { path: 'recuperar', renderMode: RenderMode.Client },
   { path: 'app', renderMode: RenderMode.Client },
   { path: 'app/**', renderMode: RenderMode.Client },
   // El enlace privado tiene datos de una persona: solo se muestra en el navegador.

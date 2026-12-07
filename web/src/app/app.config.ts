@@ -9,7 +9,7 @@ import { internalKeyInterceptor } from './core/internal-key.interceptor';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'top' })),
+    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' })),
     // Las peticiones GET del servidor se reutilizan en el navegador: la página no pide dos veces lo mismo.
     provideHttpClient(withFetch(), withInterceptors([authInterceptor, internalKeyInterceptor])),
     provideClientHydration(withEventReplay()),

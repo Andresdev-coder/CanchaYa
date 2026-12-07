@@ -6,13 +6,13 @@ import { AuthService } from '../core/auth';
 import type { Role } from '../core/models';
 import { Shell } from './shell';
 
-async function setup(role: Role) {
+async function setup(role: Role, hasRecoveryCode = true) {
   await TestBed.configureTestingModule({
     imports: [Shell],
     providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
   }).compileComponents();
   TestBed.inject(AuthService).me.set({
-    user: { id: 'u1', name: 'Pepe', email: 'p@test.com', role, establishmentId: 'e1' },
+    user: { id: 'u1', name: 'Pepe', email: 'p@test.com', role, establishmentId: 'e1', hasRecoveryCode },
     establishment: { id: 'e1', slug: 'los-llanos', name: 'Los Llanos', city: 'Yopal', phone: null, timezone: 'America/Bogota', paymentInstructions: null, address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null },
   });
   const fixture = TestBed.createComponent(Shell);
@@ -36,5 +36,14 @@ describe('Menú', () => {
 
   it('muestra el rol de quien tiene la sesión', async () => {
     expect((await setup('STAFF')).el.textContent).toContain('Empleado');
+  });
+
+  it('al dueño sin código de recuperación le recuerda crearlo; con código, o siendo empleado, no', async () => {
+    const reminder = 'Crea tu código de recuperación';
+    expect((await setup('OWNER', false)).el.textContent).toContain(reminder);
+    TestBed.resetTestingModule();
+    expect((await setup('OWNER', true)).el.textContent).not.toContain(reminder);
+    TestBed.resetTestingModule();
+    expect((await setup('STAFF', false)).el.textContent).not.toContain(reminder);
   });
 });

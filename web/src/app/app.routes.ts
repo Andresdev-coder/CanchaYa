@@ -23,6 +23,12 @@ export const routes: Routes = [
     title: 'Crea tu establecimiento · CanchaYa',
   },
   {
+    path: 'recuperar',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./auth/recover').then((m) => m.Recover),
+    title: 'Recuperar tu cuenta · CanchaYa',
+  },
+  {
     path: 'app',
     canActivate: [authGuard],
     loadComponent: () => import('./owner/shell').then((m) => m.Shell),
