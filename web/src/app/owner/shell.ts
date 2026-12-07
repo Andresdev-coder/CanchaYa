@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth';
+import { PlanStore } from '../core/plan-store';
+import { formatDate } from './plan';
 
 /** El marco de la zona privada: menú lateral en computador y barra superior en celular. */
 @Component({
@@ -17,11 +21,11 @@ import { AuthService } from '../core/auth';
 
       <!-- En celular, nombres cortos repartidos en todo el ancho: ninguna sección queda escondida. -->
       <nav class="grid auto-cols-fr grid-flow-col gap-1 bg-ink px-2 pb-3 lg:hidden" aria-label="Secciones">
-        @for (item of nav(); track item.path) {
+        @for (item of mobileNav(); track item.path) {
           <a
             [routerLink]="item.path"
             routerLinkActive="bg-lime text-ink"
-            class="grid min-h-11 place-items-center rounded-xl px-1 text-center text-sm font-bold text-[#c9d4cc]"
+            class="grid min-h-11 place-items-center rounded-xl px-0.5 text-center text-[13px] font-bold text-[#c9d4cc]"
             [attr.aria-label]="item.label"
           >{{ item.short }}</a>
         }
@@ -57,6 +61,14 @@ import { AuthService } from '../core/auth';
       </aside>
 
       <main class="min-w-0 flex-1">
+        @if (planNotice(); as n) {
+          <div role="alert" class="m-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 p-4 lg:mx-8 lg:mt-8" [class]="n.urgent ? 'border-danger bg-white' : 'border-ink bg-lime-soft'" data-testid="aviso-plan">
+            <p class="text-sm font-bold">{{ n.text }}</p>
+            @if (n.link) {
+              <a routerLink="/app/plan" class="rounded-xl bg-ink px-4 py-2 text-sm font-extrabold text-lime">{{ n.link }}</a>
+            }
+          </div>
+        }
         <router-outlet />
       </main>
     </div>
@@ -65,6 +77,51 @@ import { AuthService } from '../core/auth';
 export class Shell {
   protected readonly auth = inject(AuthService);
   protected readonly copied = signal(false);
+  private readonly planStore = inject(PlanStore);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  constructor() {
+    this.planStore.load();
+  }
+
+  /** El aviso del plan arriba de cada página: cuando la prueba está por terminar, venció o está pausado. */
+  protected readonly planNotice = computed(() => {
+    const p = this.planStore.plan();
+    // En "Tu plan" ya está toda la información.
+    if (!p || this.url().startsWith('/app/plan')) return null;
+    const owner = this.auth.isOwner();
+    const tellOwner = owner ? '' : ' Avísale al dueño.';
+    if (p.state === 'TRIAL' && p.daysLeft <= p.warnDaysBefore && p.subscription?.status !== 'AUTHORIZED') {
+      const days = p.daysLeft === 1 ? '1 día' : `${p.daysLeft} días`;
+      return {
+        text: `Tu prueba gratis termina en ${days}. ${owner ? 'Suscríbete para seguir recibiendo reservas en línea.' : ''}${tellOwner}`.trim(),
+        link: owner ? 'Ver mi plan' : null,
+        urgent: false,
+      };
+    }
+    if (p.state === 'GRACE') {
+      return {
+        text: `Tu plan venció. Paga antes del ${formatDate(p.graceEndsAt)} para que tu página siga recibiendo reservas.${tellOwner}`,
+        link: owner ? 'Pagar ahora' : null,
+        urgent: true,
+      };
+    }
+    if (p.state === 'PAUSED') {
+      return {
+        text: `Tu página no está recibiendo reservas en línea porque el plan venció. Tu agenda sigue funcionando.${tellOwner}`,
+        link: owner ? 'Pagar ahora' : null,
+        urgent: true,
+      };
+    }
+    return null;
+  });
 
   protected readonly nav = computed(() => {
     // `short` es el nombre en la barra del celular, donde no caben los nombres completos.
@@ -74,11 +131,16 @@ export class Shell {
         { path: '/app/canchas', label: 'Canchas y precios', short: 'Canchas' },
         { path: '/app/equipo', label: 'Equipo', short: 'Equipo' },
         { path: '/app/establecimiento', label: 'Mi establecimiento', short: 'Negocio' },
+        { path: '/app/plan', label: 'Mi plan', short: 'Plan' },
       );
     }
     items.push({ path: '/app/cuenta', label: 'Mi cuenta', short: 'Cuenta' });
+    // Solo en computador: en el celular se llega desde "Mi cuenta".
+    if (this.auth.user()?.isPlatformAdmin) items.push({ path: '/app/admin', label: 'Administrar CanchaYa', short: '' });
     return items;
   });
+
+  protected readonly mobileNav = computed(() => this.nav().filter((i) => i.short));
 
   protected readonly publicUrl = computed(() => {
     const slug = this.auth.establishment()?.slug ?? '';

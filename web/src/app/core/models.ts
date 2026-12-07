@@ -40,6 +40,8 @@ export interface EstablishmentInfo {
 
 export interface PublicEstablishment extends EstablishmentInfo, PlaceInfo {
   hours: OpeningHour[];
+  /** False si el plan del establecimiento está pausado por falta de pago: no recibe reservas en línea. */
+  acceptingBookings: boolean;
 }
 
 export interface PublicPage {
@@ -119,6 +121,8 @@ export interface SessionUser {
   email: string;
   role: Role;
   establishmentId: string;
+  /** Si administra CanchaYa (ve todos los establecimientos). Solo viene en /auth/me. */
+  isPlatformAdmin?: boolean;
 }
 
 export interface Establishment extends PlaceInfo {
@@ -277,4 +281,46 @@ export interface UploadSignature {
   allowedFormats: string;
   timestamp: number;
   signature: string;
+}
+
+/** TRIAL: prueba gratis. ACTIVE: pagado. GRACE: vencido hace poco, todo sigue funcionando. PAUSED: sin reservas en línea. */
+export type AccessState = 'TRIAL' | 'ACTIVE' | 'GRACE' | 'PAUSED';
+export type SubscriptionStatus = 'PENDING' | 'AUTHORIZED' | 'PAUSED' | 'CANCELLED';
+
+export interface PlanPayment {
+  id: string;
+  method: 'MERCADOPAGO' | 'MANUAL';
+  amount: number;
+  months: number;
+  paidAt: string;
+  coversUntil: string;
+}
+
+/** El plan de CanchaYa del establecimiento. `subscription`, `payments` y `paymentsEnabled` solo los recibe el dueño. */
+export interface Plan {
+  state: AccessState;
+  activeUntil: string;
+  graceEndsAt: string;
+  daysLeft: number;
+  trialEndsAt: string;
+  paidUntil: string | null;
+  monthlyPrice: number;
+  warnDaysBefore: number;
+  paymentsEnabled?: boolean;
+  subscription?: { status: SubscriptionStatus; payerEmail: string; amount: number; nextPaymentDate: string | null } | null;
+  payments?: PlanPayment[];
+}
+
+export interface AdminEstablishment {
+  id: string;
+  name: string;
+  slug: string;
+  createdAt: string;
+  owner: { name: string; email: string } | null;
+  trialEndsAt: string;
+  paidUntil: string | null;
+  state: AccessState;
+  activeUntil: string;
+  subscriptionStatus: SubscriptionStatus | null;
+  lastPayment: { paidAt: string; amount: number; method: 'MERCADOPAGO' | 'MANUAL' } | null;
 }

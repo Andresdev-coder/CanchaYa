@@ -12,7 +12,7 @@ const KEY = 'canchaya_jugador';
 const page: PublicPage = {
   establishment: {
     slug: 'los-llanos', name: 'Complejo Los Llanos', city: 'Yopal', phone: '3101234567',
-    address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null, hours: [],
+    address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null, hours: [], acceptingBookings: true,
   },
   courts: [
     { id: 'c1', name: 'Cancha 1', sport: 'FOOTBALL', surface: 'Sintética', slotMinutes: 60, allowDeposit: true, depositAmount: 30000, allowFullPayment: true, photos: [] },
@@ -81,6 +81,14 @@ beforeAll(() => {
 afterEach(() => localStorage.clear());
 
 describe('BookingPage', () => {
+  it('con el plan pausado no muestra el formulario y ofrece escribir por WhatsApp', async () => {
+    const { el, text } = await setup(undefined, { acceptingBookings: false });
+    expect(el.querySelector('[data-testid="sin-reservas"]')).not.toBeNull();
+    expect(text()).toContain('no estamos recibiendo reservas en línea');
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.querySelector<HTMLAnchorElement>('[data-testid="sin-reservas"] a')!.href).toContain('wa.me');
+  });
+
   it('al elegir un turno aparece la barra fija con el resumen y el botón', async () => {
     const { el, press, text } = await setup();
     expect(el.querySelector('button[form="datos"]')).toBeNull();

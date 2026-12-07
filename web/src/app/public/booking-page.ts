@@ -125,6 +125,17 @@ type SlotsState =
           <p class="mt-8 rounded-2xl bg-white p-5 text-muted">
             Este establecimiento todavía no tiene canchas disponibles para reservar.
           </p>
+        } @else if (!p.establishment.acceptingBookings) {
+          <!-- Plan pausado por falta de pago: la página se ve, pero no recibe reservas en línea. -->
+          <div class="mt-8 rounded-2xl bg-white p-5" data-testid="sin-reservas">
+            <p class="font-extrabold">Por ahora no estamos recibiendo reservas en línea.</p>
+            <p class="mt-1 text-muted">Escríbenos para reservar.</p>
+            @if (whatsapp(); as wa) {
+              <a class="btn-primary mt-4 grid place-items-center" [href]="wa" target="_blank" rel="noopener">
+                Escribir por WhatsApp
+              </a>
+            }
+          </div>
         } @else {
           @if (sports().length > 1) {
             <h2 class="label">Deporte</h2>

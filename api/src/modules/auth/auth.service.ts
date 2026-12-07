@@ -6,7 +6,9 @@ import { env } from "../../config/env";
 import { prisma } from "../../config/prisma";
 import type { User } from "../../generated/prisma/client";
 import { AppError } from "../../middlewares/errorHandler";
+import { BILLING } from "../../config/billing";
 import { mailer } from "../../config/mail";
+import { isPlatformAdmin } from "../admin/platformAdmin";
 import { PASSWORD_RESET } from "../../config/passwordReset";
 import { RESERVED_SLUGS, slugify } from "../../utils/slug";
 import { publicEstablishment } from "../establishments/establishments.service";
@@ -57,7 +59,12 @@ export async function register(input: z.infer<typeof registerSchema>) {
   try {
     const { establishment, user } = await prisma.$transaction(async (tx) => {
       const establishment = await tx.establishment.create({
-        data: { name: input.establishmentName, slug, phone: input.phone },
+        data: {
+          name: input.establishmentName,
+          slug,
+          phone: input.phone,
+          trialEndsAt: new Date(Date.now() + BILLING.trialDays * 24 * 60 * 60 * 1000),
+        },
       });
       const user = await tx.user.create({
         data: {
@@ -96,7 +103,10 @@ export async function login(input: z.infer<typeof loginSchema>) {
 export async function me(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { establishment: true } });
   if (!user) throw new AppError(404, "Usuario no encontrado");
-  return { user: publicUser(user), establishment: publicEstablishment(user.establishment) };
+  return {
+    user: { ...publicUser(user), isPlatformAdmin: isPlatformAdmin(user.email) },
+    establishment: publicEstablishment(user.establishment),
+  };
 }
 
 /** Cambia la contraseña de quien tiene la sesión abierta. Las sesiones anteriores dejan de servir y se entrega una nueva. */

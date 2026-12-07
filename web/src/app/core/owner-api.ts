@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
 import type {
+  AdminEstablishment,
   CourtBody,
   Establishment,
   EstablishmentPatch,
@@ -13,6 +14,7 @@ import type {
   OwnerCourt,
   OwnerPhoto,
   PaymentBody,
+  Plan,
   PriceRule,
   TeamMember,
   UploadSignature,
@@ -145,5 +147,29 @@ export class OwnerApi {
   /** Cambia la contraseña de quien tiene la sesión abierta. Devuelve una sesión nueva: las anteriores dejan de servir. */
   changePassword(currentPassword: string, newPassword: string) {
     return this.http.post<{ token: string }>(`${this.base}/auth/change-password`, { currentPassword, newPassword });
+  }
+
+  /** El plan de CanchaYa. Con `sync`, pide antes a Mercado Pago el estado real (al volver de pagar). */
+  plan(sync = false) {
+    const params = sync ? new HttpParams().set('sync', '1') : undefined;
+    return this.http.get<Plan>(`${this.base}/billing`, { params });
+  }
+
+  /** Crea la suscripción y responde la página de Mercado Pago donde el dueño la completa. */
+  subscribe(payerEmail: string) {
+    return this.http.post<{ initPoint: string }>(`${this.base}/billing/subscribe`, { payerEmail });
+  }
+
+  cancelSubscription() {
+    return this.http.post<Plan>(`${this.base}/billing/cancel`, {});
+  }
+
+  /** Solo para quien administra CanchaYa. */
+  adminEstablishments() {
+    return this.http.get<AdminEstablishment[]>(`${this.base}/admin/establishments`);
+  }
+
+  recordManualPayment(establishmentId: string, body: { months: number; amount: number; note?: string }) {
+    return this.http.post<Plan>(`${this.base}/admin/establishments/${establishmentId}/payments`, body);
   }
 }

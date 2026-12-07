@@ -70,6 +70,10 @@ model Establishment {
   amenities           Amenity[] @default([])
   cancellationPolicy  String?
   createdAt           DateTime  @default(now())
+  /// Hasta cuándo dura la prueba gratis. Se fija al registrarse (ver config/billing.ts).
+  trialEndsAt         DateTime  @default(dbgenerated("(now() + '30 days'::interval)"))
+  /// Hasta cuándo está pagado el servicio. Cada pago lo corre un mes. Null si nunca ha pagado.
+  paidUntil           DateTime?
 
   users     User[]
   courts    Court[]
@@ -77,6 +81,8 @@ model Establishment {
   customers Customer[]
   bookings  Booking[]
   payments  Payment[]
+  subscriptions        Subscription[]
+  subscriptionPayments SubscriptionPayment[]
 }
 
 model User {
@@ -241,4 +247,54 @@ model Payment {
   recordedBy    User          @relation(fields: [recordedById], references: [id])
 
   @@index([bookingId])
+}
+
+enum SubscriptionStatus {
+  PENDING
+  AUTHORIZED
+  PAUSED
+  CANCELLED
+}
+
+enum BillingMethod {
+  MERCADOPAGO
+  MANUAL
+}
+
+/// La suscripción mensual de un establecimiento en Mercado Pago (un "preapproval"). Mercado Pago hace los cobros.
+model Subscription {
+  id              String             @id @default(uuid())
+  establishmentId String
+  /// El id del preapproval en Mercado Pago.
+  providerId      String             @unique
+  status          SubscriptionStatus @default(PENDING)
+  payerEmail      String
+  /// Valor mensual en pesos, fijado al suscribirse.
+  amount          Int
+  nextPaymentDate DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id])
+
+  @@index([establishmentId])
+}
+
+/// Un pago de la mensualidad de CanchaYa: un cobro aprobado de Mercado Pago o uno manual (Nequi, efectivo).
+model SubscriptionPayment {
+  id              String        @id @default(uuid())
+  establishmentId String
+  method          BillingMethod
+  /// El id del cobro en Mercado Pago (authorized_payment). Único: el mismo aviso dos veces no cuenta doble.
+  providerId      String?       @unique
+  amount          Int
+  months          Int           @default(1)
+  /// Hasta cuándo quedó pagado el servicio con este pago.
+  coversUntil     DateTime
+  note            String?
+  paidAt          DateTime      @default(now())
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id])
+
+  @@index([establishmentId, paidAt])
 }

@@ -14,6 +14,7 @@ import { summarize } from "../bookings/payment-summary";
 import { placeInfo } from "../establishments/establishments.service";
 import { getHours } from "../establishments/hours.service";
 import { publicPhoto } from "../courts/photos.service";
+import { acceptsBookings } from "../billing/access";
 
 async function findEstablishment(slug: string) {
   const establishment = await prisma.establishment.findUnique({ where: { slug } });
@@ -45,6 +46,8 @@ export async function getPage(slug: string) {
       phone: establishment.phone,
       ...placeInfo(establishment),
       hours,
+      // Con el plan pausado por falta de pago, la página se ve pero no recibe reservas en línea.
+      acceptingBookings: acceptsBookings(establishment),
     },
     courts: courts.map((c) => ({
       id: c.id,
@@ -120,6 +123,9 @@ export async function createBooking(
   now = new Date(),
 ) {
   const establishment = await findEstablishment(slug);
+  if (!acceptsBookings(establishment, now)) {
+    throw new AppError(409, "Este establecimiento no está recibiendo reservas en línea por ahora. Escríbele por WhatsApp.");
+  }
   const court = await findCourt(establishment.id, input.courtId);
 
   if (input.paymentChoice === "DEPOSIT" && !court.allowDeposit) {

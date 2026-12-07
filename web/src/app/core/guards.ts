@@ -25,3 +25,10 @@ export const ownerGuard: CanActivateFn = () => {
   const router = inject(Router);
   return auth.restore().pipe(map(() => auth.isOwner() || router.createUrlTree(['/app'])));
 };
+
+/** El panel de CanchaYa es solo para quien lo administra. */
+export const platformAdminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.restore().pipe(map(() => !!auth.user()?.isPlatformAdmin || router.createUrlTree(['/app'])));
+};

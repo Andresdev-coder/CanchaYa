@@ -4,7 +4,9 @@ import helmet from "helmet";
 import { env } from "./config/env";
 import { errorHandler } from "./middlewares/errorHandler";
 import { createRateLimiters, type RateLimitOptions } from "./middlewares/rateLimit";
+import { adminRouter } from "./modules/admin/admin.routes";
 import { authRouter } from "./modules/auth/auth.routes";
+import { billingRouter } from "./modules/billing/billing.routes";
 import { bookingsRouter } from "./modules/bookings/bookings.routes";
 import { courtsRouter } from "./modules/courts/courts.routes";
 import { establishmentsRouter } from "./modules/establishments/establishments.routes";
@@ -46,6 +48,8 @@ export function createApp(options: AppOptions = {}) {
   app.use("/bookings", bookingsRouter);
   app.use("/users", usersRouter);
   app.use("/public", publicRouter(limiters));
+  app.use("/billing", billingRouter);
+  app.use("/admin", adminRouter);
 
   app.use((_req, res) => res.status(404).json({ message: "Ruta no encontrada" }));
   app.use(errorHandler); // siempre al final

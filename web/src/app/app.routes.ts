@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, ownerGuard } from './core/guards';
+import { authGuard, guestGuard, ownerGuard, platformAdminGuard } from './core/guards';
 import { Home } from './home/home';
 import { NotFound } from './home/not-found';
 import { BookingLink } from './public/booking-link';
@@ -57,6 +57,18 @@ export const routes: Routes = [
         canActivate: [ownerGuard],
         loadComponent: () => import('./owner/settings').then((m) => m.Settings),
         title: 'Mi establecimiento · CanchaYa',
+      },
+      {
+        path: 'plan',
+        canActivate: [ownerGuard],
+        loadComponent: () => import('./owner/plan').then((m) => m.PlanPage),
+        title: 'Tu plan · CanchaYa',
+      },
+      {
+        path: 'admin',
+        canActivate: [platformAdminGuard],
+        loadComponent: () => import('./owner/admin').then((m) => m.AdminPage),
+        title: 'Administrar CanchaYa · CanchaYa',
       },
       // Cada persona cambia su propia contraseña.
       {

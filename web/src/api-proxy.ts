@@ -7,7 +7,7 @@ import express, { type Request, type Response, type Router } from 'express';
  *
  * Solo pasan las rutas privadas. Lo público (la página de reservas) va directo a la API.
  */
-const PRIVATE_ROOTS = new Set(['auth', 'bookings', 'courts', 'establishment', 'users']);
+const PRIVATE_ROOTS = new Set(['admin', 'auth', 'billing', 'bookings', 'courts', 'establishment', 'users']);
 
 /** Lo que se copia del navegador a la API, y de la API al navegador. Nada más (por ejemplo, nunca otras cookies). */
 const REQUEST_HEADERS = ['accept', 'content-type', 'cookie', 'x-canchaya'];

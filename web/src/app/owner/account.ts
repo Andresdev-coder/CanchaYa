@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { friendlyError } from '../core/api';
 import { AuthService } from '../core/auth';
 import { OwnerApi } from '../core/owner-api';
 
 @Component({
   selector: 'app-account',
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="max-w-xl space-y-6 p-4 lg:p-8">
@@ -26,6 +28,10 @@ import { OwnerApi } from '../core/owner-api';
             <dd class="font-bold">{{ auth.isOwner() ? 'Dueño' : 'Empleado' }}</dd>
           </div>
         </dl>
+      }
+
+      @if (auth.user()?.isPlatformAdmin) {
+        <a routerLink="/app/admin" class="btn-outline grid place-items-center">Administrar CanchaYa</a>
       }
 
       <form class="rounded-2xl border border-line bg-white p-5" (submit)="$event.preventDefault(); submit()">

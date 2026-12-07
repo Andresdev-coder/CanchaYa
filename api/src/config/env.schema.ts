@@ -8,6 +8,8 @@ export const envSchema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET debe tener al menos 32 caracteres"),
   PORT: z.coerce.number().default(3000),
   CORS_ORIGIN: z.string().default("http://localhost:4200"),
+  /** La dirección pública del sitio (a donde Mercado Pago devuelve al dueño). Por defecto, CORS_ORIGIN. */
+  SITE_URL: z.preprocess(blankIsMissing, z.string().url().optional()),
 
   /**
    * Cuántos proxies hay delante del servidor (el número de saltos que Express debe creer).
@@ -40,6 +42,23 @@ export const envSchema = z.object({
   SMTP_PORT: z.preprocess(blankIsMissing, z.coerce.number().int().default(465)),
   SMTP_USER: z.preprocess(blankIsMissing, z.string().email("SMTP_USER debe ser un correo").optional()),
   SMTP_PASS: z.preprocess(blankIsMissing, z.string().optional()),
+
+  /**
+   * Mercado Pago, para la mensualidad. MP_ACCESS_TOKEN es el «Access Token» de la aplicación (en pruebas empieza
+   * por TEST-) y MP_WEBHOOK_SECRET la «clave secreta» de Webhooks. Sin ellos, suscribirse responde que no está
+   * configurado y los avisos de Mercado Pago se rechazan.
+   */
+  MP_ACCESS_TOKEN: z.preprocess(blankIsMissing, z.string().optional()),
+  MP_WEBHOOK_SECRET: z.preprocess(blankIsMissing, z.string().optional()),
+
+  /** Correos de quienes administran CanchaYa (ven todos los establecimientos y registran pagos manuales), separados por coma. */
+  PLATFORM_ADMIN_EMAILS: z.preprocess(
+    blankIsMissing,
+    z
+      .string()
+      .optional()
+      .transform((v) => (v ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean)),
+  ),
 
   /** Activa /_debug/ip, el diagnóstico para medir los saltos de proxy. Quítalo cuando termines de medir. */
   IP_DEBUG_TOKEN: z.preprocess(blankIsMissing, z.string().min(16, "IP_DEBUG_TOKEN debe tener al menos 16 caracteres").optional()),
