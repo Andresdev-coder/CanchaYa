@@ -87,8 +87,15 @@ model User {
   passwordHash      String
   role              Role      @default(STAFF)
   active            Boolean   @default(true)
+  /// Ya no se usa (la recuperación es por correo). Se borra en una próxima migración, cuando ninguna versión
+  /// desplegada la lea.
   recoveryCodeHash  String?
   passwordChangedAt DateTime?
+  /// Código de 6 dígitos enviado al correo para poner una contraseña nueva. Solo se guarda cifrado.
+  resetCodeHash     String?
+  resetCodeExpiresAt DateTime?
+  /// Intentos fallidos con el código actual: al llegar al máximo, el código deja de servir.
+  resetAttempts     Int       @default(0)
   createdAt         DateTime  @default(now())
 
   establishment Establishment @relation(fields: [establishmentId], references: [id])

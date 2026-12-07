@@ -10,7 +10,7 @@ import { authGuard, guestGuard, ownerGuard } from './guards';
 import type { Me } from './models';
 
 const me: Me = {
-  user: { id: 'u1', name: 'Diana', email: 'diana@test.com', role: 'OWNER', establishmentId: 'e1', hasRecoveryCode: true },
+  user: { id: 'u1', name: 'Diana', email: 'diana@test.com', role: 'OWNER', establishmentId: 'e1' },
   establishment: { id: 'e1', slug: 'los-llanos', name: 'Complejo Los Llanos', city: 'Yopal', phone: null, timezone: 'America/Bogota', paymentInstructions: null, address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null },
 };
 
@@ -49,7 +49,7 @@ describe('AuthService', () => {
     const done = firstValueFrom(
       auth.register({ establishmentName: 'Complejo Los Llanos', name: 'Diana', email: 'diana@test.com', password: '12345678' }),
     );
-    http.expectOne(`${environment.apiUrl}/auth/register`).flush({ token: 'xyz', user: me.user, establishment: me.establishment, recoveryCode: 'X' });
+    http.expectOne(`${environment.apiUrl}/auth/register`).flush({ token: 'xyz', user: me.user, establishment: me.establishment });
     await done;
 
     expect(auth.establishment()?.name).toBe('Complejo Los Llanos');

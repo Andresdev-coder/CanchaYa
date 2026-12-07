@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
@@ -6,19 +6,15 @@ import { env } from "../../config/env";
 import { prisma } from "../../config/prisma";
 import type { User } from "../../generated/prisma/client";
 import { AppError } from "../../middlewares/errorHandler";
-import { generateRecoveryCode, normalizeRecoveryCode } from "../../utils/recovery";
+import { mailer } from "../../config/mail";
+import { PASSWORD_RESET } from "../../config/passwordReset";
 import { RESERVED_SLUGS, slugify } from "../../utils/slug";
 import { publicEstablishment } from "../establishments/establishments.service";
-import { changePasswordSchema, loginSchema, newRecoveryCodeSchema, recoverSchema, registerSchema } from "./auth.schemas";
-
-/** Un código nuevo y su versión cifrada. En la base solo se guarda la cifrada: el código se muestra una sola vez. */
-async function newRecoveryCode() {
-  const code = generateRecoveryCode();
-  return { code, hash: await bcrypt.hash(normalizeRecoveryCode(code), 10) };
-}
+import { changePasswordSchema, forgotSchema, loginSchema, registerSchema, resetSchema } from "./auth.schemas";
+import { resetEmail } from "./resetEmail";
 
 /** Para comparar contra algo cuando el correo no existe, y así tardar lo mismo: no se delata qué correos hay. */
-const DUMMY_HASH = bcrypt.hashSync("no-es-un-codigo-de-nadie", 10);
+const DUMMY_HASH = bcrypt.hashSync("000000", 10);
 
 function signToken(user: Pick<User, "id" | "establishmentId" | "role">) {
   return jwt.sign({ establishmentId: user.establishmentId, role: user.role }, env.JWT_SECRET, {
@@ -34,8 +30,6 @@ function publicUser(user: User) {
     email: user.email,
     role: user.role,
     establishmentId: user.establishmentId,
-    // Solo el dueño usa código de recuperación: a un empleado le restablece la contraseña el dueño.
-    hasRecoveryCode: user.recoveryCodeHash !== null,
   };
 }
 
@@ -58,7 +52,6 @@ export async function register(input: z.infer<typeof registerSchema>) {
   if (exists) throw new AppError(409, "Ese correo ya está registrado");
 
   const passwordHash = await bcrypt.hash(input.password, 10);
-  const recovery = await newRecoveryCode();
   const slug = await freeSlug(slugify(input.establishmentName));
 
   try {
@@ -73,7 +66,6 @@ export async function register(input: z.infer<typeof registerSchema>) {
           email: input.email,
           passwordHash,
           role: "OWNER",
-          recoveryCodeHash: recovery.hash,
         },
       });
       return { establishment, user };
@@ -83,8 +75,6 @@ export async function register(input: z.infer<typeof registerSchema>) {
       token: signToken(user),
       user: publicUser(user),
       establishment: publicEstablishment(establishment),
-      // Se muestra una sola vez, al terminar el registro, para que el dueño lo guarde.
-      recoveryCode: recovery.code,
     };
   } catch (err) {
     // Dos registros simultáneos pudieron elegir el mismo correo o la misma dirección.
@@ -128,38 +118,72 @@ export async function changePassword(userId: string, input: z.infer<typeof chang
   return { token: signToken(updated) };
 }
 
-/** Crea un código de recuperación nuevo para el dueño, y el anterior deja de servir. Pide su contraseña. */
-export async function createRecoveryCode(userId: string, input: z.infer<typeof newRecoveryCodeSchema>) {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-  // 400 y no 401: un 401 le diría a la aplicación que la sesión venció y cerraría la sesión.
-  if (!(await bcrypt.compare(input.password, user.passwordHash))) {
-    throw new AppError(400, "La contraseña no es correcta");
+const RESET_ERROR = "El código no es correcto o ya venció. Pide uno nuevo.";
+
+/**
+ * Manda al correo un código de 6 dígitos para poner una contraseña nueva. Responde lo mismo exista o no el correo,
+ * para no delatar quién tiene cuenta. Pedir otro código reemplaza al anterior.
+ */
+export async function requestPasswordReset(input: z.infer<typeof forgotSchema>) {
+  if (!mailer.configured()) {
+    throw new AppError(503, "Por ahora no podemos enviar correos. Escríbele a soporte de CanchaYa para recuperar tu cuenta.");
   }
-  const recovery = await newRecoveryCode();
-  await prisma.user.update({ where: { id: userId }, data: { recoveryCodeHash: recovery.hash } });
-  return { recoveryCode: recovery.code };
+
+  const user = await prisma.user.findUnique({ where: { email: input.email } });
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  // Se cifra siempre, exista o no la cuenta, para que la respuesta tarde lo mismo.
+  const hash = await bcrypt.hash(code, 10);
+
+  if (user && user.active) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        resetCodeHash: hash,
+        resetCodeExpiresAt: new Date(Date.now() + PASSWORD_RESET.codeMinutes * 60_000),
+        resetAttempts: 0,
+      },
+    });
+    // Sin esperar al envío: Gmail tarda, y esa demora delataría que el correo sí existe.
+    mailer.send(resetEmail(user.email, user.name, code)).catch((err: unknown) => {
+      console.error("No se pudo enviar el código de recuperación", err);
+    });
+  }
+  return { message: "Si ese correo tiene una cuenta, te enviamos un código." };
 }
 
 /**
- * Recupera la cuenta del dueño con su código: pone la contraseña nueva, cierra las sesiones abiertas y entrega un
- * código nuevo, porque cada código sirve una sola vez. El mismo error para cualquier dato equivocado, para no
- * delatar qué correos existen.
+ * Pone la contraseña nueva con el código del correo. Cierra las sesiones abiertas y entrega una nueva. El código
+ * sirve una sola vez y deja de servir tras varios intentos fallidos.
  */
-export async function recover(input: z.infer<typeof recoverSchema>) {
+export async function resetPassword(input: z.infer<typeof resetSchema>) {
   const user = await prisma.user.findUnique({ where: { email: input.email } });
-  const usable = user && user.active && user.role === "OWNER" && user.recoveryCodeHash;
-  const matches = await bcrypt.compare(normalizeRecoveryCode(input.code), usable ? user.recoveryCodeHash! : DUMMY_HASH);
-  // 400 y no 401, como al cambiar la contraseña: aquí no hay sesión que cerrar.
-  if (!usable || !matches) throw new AppError(400, "El correo o el código de recuperación no son correctos");
+  const usable =
+    user &&
+    user.active &&
+    user.resetCodeHash &&
+    user.resetCodeExpiresAt &&
+    user.resetCodeExpiresAt > new Date() &&
+    user.resetAttempts < PASSWORD_RESET.maxAttempts;
+  const matches = await bcrypt.compare(input.code, usable ? user.resetCodeHash! : DUMMY_HASH);
 
-  const recovery = await newRecoveryCode();
-  const updated = await prisma.user.update({
-    where: { id: user.id },
+  if (!usable || !matches) {
+    if (usable) await prisma.user.update({ where: { id: user.id }, data: { resetAttempts: { increment: 1 } } });
+    throw new AppError(400, RESET_ERROR);
+  }
+
+  // Solo si el código sigue siendo el mismo: dos usos a la vez del mismo código no pasan los dos.
+  const { count } = await prisma.user.updateMany({
+    where: { id: user.id, resetCodeHash: user.resetCodeHash },
     data: {
       passwordHash: await bcrypt.hash(input.newPassword, 10),
       passwordChangedAt: new Date(),
-      recoveryCodeHash: recovery.hash,
+      resetCodeHash: null,
+      resetCodeExpiresAt: null,
+      resetAttempts: 0,
     },
   });
-  return { token: signToken(updated), user: publicUser(updated), recoveryCode: recovery.code };
+  if (count === 0) throw new AppError(400, RESET_ERROR);
+
+  const updated = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+  return { token: signToken(updated), user: publicUser(updated) };
 }

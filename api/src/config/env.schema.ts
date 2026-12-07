@@ -31,6 +31,16 @@ export const envSchema = z.object({
   CLOUDINARY_API_KEY: z.preprocess(blankIsMissing, z.string().optional()),
   CLOUDINARY_API_SECRET: z.preprocess(blankIsMissing, z.string().optional()),
 
+  /**
+   * Correo de salida (SMTP) para el código de recuperación de contraseña. Con Gmail: SMTP_USER es la dirección
+   * y SMTP_PASS una «contraseña de aplicación» (no la contraseña normal). Sin usuario y contraseña, pedir el código
+   * responde que el envío no está configurado.
+   */
+  SMTP_HOST: z.preprocess(blankIsMissing, z.string().default("smtp.gmail.com")),
+  SMTP_PORT: z.preprocess(blankIsMissing, z.coerce.number().int().default(465)),
+  SMTP_USER: z.preprocess(blankIsMissing, z.string().email("SMTP_USER debe ser un correo").optional()),
+  SMTP_PASS: z.preprocess(blankIsMissing, z.string().optional()),
+
   /** Activa /_debug/ip, el diagnóstico para medir los saltos de proxy. Quítalo cuando termines de medir. */
   IP_DEBUG_TOKEN: z.preprocess(blankIsMissing, z.string().min(16, "IP_DEBUG_TOKEN debe tener al menos 16 caracteres").optional()),
 });

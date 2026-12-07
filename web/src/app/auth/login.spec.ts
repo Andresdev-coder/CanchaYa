@@ -46,9 +46,9 @@ describe('Login', () => {
 
     const login = http.expectOne(`${environment.apiUrl}/auth/login`);
     expect(login.request.body).toEqual({ email: 'diana@test.com', password: '12345678' });
-    login.flush({ token: 'abc', user: { id: 'u1', name: 'Diana', email: 'diana@test.com', role: 'OWNER', establishmentId: 'e1', hasRecoveryCode: true } });
+    login.flush({ token: 'abc', user: { id: 'u1', name: 'Diana', email: 'diana@test.com', role: 'OWNER', establishmentId: 'e1' } });
     http.expectOne(`${environment.apiUrl}/auth/me`).flush({
-      user: { id: 'u1', name: 'Diana', email: 'diana@test.com', role: 'OWNER', establishmentId: 'e1', hasRecoveryCode: true },
+      user: { id: 'u1', name: 'Diana', email: 'diana@test.com', role: 'OWNER', establishmentId: 'e1' },
       establishment: { id: 'e1', slug: 'los-llanos', name: 'Los Llanos', city: 'Yopal', phone: null, timezone: 'America/Bogota', paymentInstructions: null },
     });
     await Promise.resolve();

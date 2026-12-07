@@ -119,8 +119,6 @@ export interface SessionUser {
   email: string;
   role: Role;
   establishmentId: string;
-  /** Si el dueño tiene código de recuperación. Los empleados no usan código. */
-  hasRecoveryCode: boolean;
 }
 
 export interface Establishment extends PlaceInfo {
@@ -155,15 +153,6 @@ export interface RegisterResponse {
   token: string;
   user: SessionUser;
   establishment: Establishment;
-  /** Se muestra una sola vez, para que el dueño lo guarde. */
-  recoveryCode: string;
-}
-
-export interface RecoverResponse {
-  token: string;
-  user: SessionUser;
-  /** El código anterior ya se usó: este es el nuevo. */
-  recoveryCode: string;
 }
 
 export interface BookingPayment {

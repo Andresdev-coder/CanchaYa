@@ -14,15 +14,19 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-/** Para crear un código de recuperación nuevo hay que confirmar la contraseña. */
-export const newRecoveryCodeSchema = z.object({
-  password: z.string().min(1),
+/** Pedir el código para poner una contraseña nueva. */
+export const forgotSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
 });
 
-/** Para recuperar la cuenta sin la contraseña: correo, código de recuperación y la contraseña nueva. */
-export const recoverSchema = z.object({
+/** Poner una contraseña nueva con el código que llegó al correo. */
+export const resetSchema = z.object({
   email: z.string().trim().email().toLowerCase(),
-  code: z.string().trim().min(1).max(40),
+  // Se aceptan espacios o guiones al copiarlo: cuentan solo los dígitos.
+  code: z
+    .string()
+    .transform((v) => v.replace(/\D/g, ""))
+    .pipe(z.string().length(6, "El código tiene 6 dígitos")),
   newPassword: z.string().min(8, "Mínimo 8 caracteres").max(72),
 });
 

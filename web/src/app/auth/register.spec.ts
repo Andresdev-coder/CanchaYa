@@ -8,7 +8,7 @@ import { Register } from './register';
 const api = environment.apiUrl;
 
 describe('Register', () => {
-  it('al crear la cuenta muestra el código de recuperación, y solo entra después de confirmar que lo guardó', async () => {
+  it('al crear la cuenta entra directo a la agenda', async () => {
     await TestBed.configureTestingModule({
       imports: [Register],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -34,19 +34,10 @@ describe('Register', () => {
       .expectOne(`${api}/auth/register`)
       .flush({
         token: 't',
-        user: { id: 'u1', name: 'Dueña', email: 'duena@test.com', role: 'OWNER', establishmentId: 'e1', hasRecoveryCode: true },
+        user: { id: 'u1', name: 'Dueña', email: 'duena@test.com', role: 'OWNER', establishmentId: 'e1' },
         establishment: { id: 'e1', slug: 'los-llanos', name: 'Los Llanos', city: 'Yopal', phone: null, timezone: 'America/Bogota', paymentInstructions: null, address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null },
-        recoveryCode: 'K7QM-3XRA-9PWD',
       });
     await fixture.whenStable();
-
-    expect(el.querySelector('[data-testid="recovery-code"]')?.textContent?.trim()).toBe('K7QM-3XRA-9PWD');
-    expect(navigate).not.toHaveBeenCalled();
-    const go = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Ir a mi agenda'))!;
-    expect(go.disabled).toBe(true);
-    el.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-    await fixture.whenStable();
-    go.click();
     expect(navigate).toHaveBeenCalledWith(['/app']);
   });
 });

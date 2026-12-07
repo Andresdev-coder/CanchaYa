@@ -5,18 +5,13 @@ import { friendlyError } from '../core/api';
 import { AuthService } from '../core/auth';
 import { normalizePhone } from '../core/format';
 import { AuthShell } from './auth-shell';
-import { RecoveryCodeCard } from './recovery-code-card';
 
 @Component({
   selector: 'app-register',
-  imports: [AuthShell, RecoveryCodeCard, RouterLink],
+  imports: [AuthShell, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-auth-shell>
-      @if (recoveryCode(); as code) {
-        <p class="mb-4 font-extrabold">¡Listo! Tu establecimiento quedó creado.</p>
-        <app-recovery-code-card [code]="code" continueLabel="Ir a mi agenda" (done)="goToApp()" />
-      } @else {
       <div class="flex border-b-[3px] border-line">
         <a routerLink="/ingresar" class="flex-1 py-3 text-center font-bold text-muted">Ingresar</a>
         <span class="-mb-[3px] flex-1 border-b-[3px] border-ink py-3 text-center font-bold">Crear cuenta</span>
@@ -61,7 +56,6 @@ import { RecoveryCodeCard } from './recovery-code-card';
           {{ busy() ? 'Creando…' : 'Crear mi establecimiento' }}
         </button>
       </form>
-      }
     </app-auth-shell>
   `,
 })
@@ -77,8 +71,6 @@ export class Register {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly fieldErrors = signal<Record<string, string>>({});
-  /** Al terminar el registro, el código de recuperación que hay que guardar antes de entrar. */
-  protected readonly recoveryCode = signal<string | null>(null);
 
   protected readonly valid = computed(
     () =>
@@ -90,10 +82,6 @@ export class Register {
 
   protected onInput(target: WritableSignal<string>, event: Event) {
     target.set((event.target as HTMLInputElement).value);
-  }
-
-  protected goToApp() {
-    void this.router.navigate(['/app']);
   }
 
   protected submit() {
@@ -112,7 +100,7 @@ export class Register {
         phone: phone || undefined,
       })
       .subscribe({
-        next: (r) => this.recoveryCode.set(r.recoveryCode),
+        next: () => void this.router.navigate(['/app']),
         error: (err: unknown) => {
           const e = friendlyError(err);
           this.busy.set(false);

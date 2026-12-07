@@ -57,13 +57,6 @@ import { AuthService } from '../core/auth';
       </aside>
 
       <main class="min-w-0 flex-1">
-        <!-- Los dueños que se registraron antes del código de recuperación no lo tienen: se les recuerda crearlo. -->
-        @if (auth.isOwner() && auth.user()?.hasRecoveryCode === false) {
-          <div role="alert" class="m-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-lime-soft p-4 lg:mx-8 lg:mt-8">
-            <p class="text-sm font-bold">Crea tu código de recuperación: sin él, si olvidas tu contraseña no podrás volver a entrar.</p>
-            <a routerLink="/app/cuenta" fragment="codigo-recuperacion" class="rounded-xl bg-ink px-4 py-2 text-sm font-extrabold text-lime">Crear ahora</a>
-          </div>
-        }
         <router-outlet />
       </main>
     </div>

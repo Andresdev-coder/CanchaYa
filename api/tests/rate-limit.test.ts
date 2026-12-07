@@ -24,8 +24,9 @@ function appWith(options: RateLimitOptions, trustProxy?: number) {
   app.post("/auth/change-password", l.changePassword, (req, res) =>
     req.body?.currentPassword === "bien" ? res.json({}) : res.status(400).json({ message: "La contraseña actual no es correcta" }),
   );
-  app.post("/auth/recover", l.recoverByAccount, l.recoverByIp, (req, res) =>
-    req.body?.code === "bien" ? res.json({ token: "t" }) : res.status(400).json({ message: "El correo o el código de recuperación no son correctos" }),
+  app.post("/auth/forgot", l.forgotByAccount, l.forgotByIp, (_req, res) => res.json({}));
+  app.post("/auth/reset", l.resetByAccount, l.resetByIp, (req, res) =>
+    req.body?.code === "bien" ? res.json({ token: "t" }) : res.status(400).json({ message: "El código no es correcto o ya venció. Pide uno nuevo." }),
   );
   app.get("/public/:slug", l.publicReadByIp, (_req, res) => res.json({}));
   app.post("/public/:slug/bookings", l.bookByEstablishment, l.bookByIp, (req, res) => (req.body?.bad ? res.status(400).json({}) : res.status(201).json({})));
@@ -39,11 +40,19 @@ const login = (app: express.Express, email: string, password = "mala", ip?: stri
   return ip ? req.set("X-Forwarded-For", ip) : req;
 };
 
-describe("recuperar la cuenta: límites", () => {
+describe("contraseña olvidada: límites", () => {
   const recover = (app: express.Express, email: string, code = "mala", ip?: string) => {
-    const req = request(app).post("/auth/recover").send({ email, code, newPassword: "otra-clave-123" });
+    const req = request(app).post("/auth/reset").send({ email, code, newPassword: "otra-clave-123" });
     return ip ? req.set("X-Forwarded-For", ip) : req;
   };
+
+  it("cada correo puede pedir 3 códigos cada 15 minutos (para no llenarle el buzón a nadie)", async () => {
+    const app = appWith({});
+    const forgot = (email: string) => request(app).post("/auth/forgot").send({ email });
+    for (let i = 0; i < 3; i++) expect((await forgot("a@test.com")).status).toBe(200);
+    expect((await forgot("a@test.com")).status).toBe(429);
+    expect((await forgot("b@test.com")).status).toBe(200);
+  });
 
   it("al sexto código equivocado para un mismo correo, bloquea (429), incluso con el código correcto", async () => {
     const app = appWith({});

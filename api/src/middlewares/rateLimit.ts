@@ -86,8 +86,15 @@ export function createRateLimiters({ disabled = false, ipLimits = false, interna
       key: emailOf,
       skip: (req) => emailOf(req) === "",
     }),
-    // Recuperar la cuenta: cada correo tiene su propio cupo de intentos fallidos, aparte del de ingresar.
-    recoverByAccount: make({
+    // Pedir el código: pocos correos por cuenta, para no llenarle el buzón a nadie.
+    forgotByAccount: make({
+      windowMs: 15 * MINUTE,
+      limit: 3,
+      key: emailOf,
+      skip: (req) => emailOf(req) === "",
+    }),
+    // Usar el código: cada correo tiene su propio cupo de intentos fallidos, aparte del de ingresar.
+    resetByAccount: make({
       windowMs: 15 * MINUTE,
       limit: 5,
       failuresOnly: true,
@@ -114,7 +121,8 @@ export function createRateLimiters({ disabled = false, ipLimits = false, interna
     // --- Por IP: solo con `ipLimits` ---
     loginByIp: make({ windowMs: 15 * MINUTE, limit: 50, failuresOnly: true, key: clientIp, byIp: true }),
     registerByIp: make({ windowMs: HOUR, limit: 10, key: clientIp, byIp: true }),
-    recoverByIp: make({ windowMs: 15 * MINUTE, limit: 20, failuresOnly: true, key: clientIp, byIp: true }),
+    forgotByIp: make({ windowMs: 15 * MINUTE, limit: 10, key: clientIp, byIp: true }),
+    resetByIp: make({ windowMs: 15 * MINUTE, limit: 20, failuresOnly: true, key: clientIp, byIp: true }),
     // La clave interna exime solo a la lectura: reservar y ver un enlace siguen limitados por IP.
     publicReadByIp: make({ windowMs: MINUTE, limit: 120, key: clientIp, byIp: true, skip: fromFrontend }),
     bookByIp: make({ windowMs: 10 * MINUTE, limit: 20, key: clientIp, byIp: true }),

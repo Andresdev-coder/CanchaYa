@@ -4,7 +4,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 import { Observable, catchError, finalize, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
-import type { Establishment, LoginResponse, Me, RecoverResponse, RegisterBody, RegisterResponse } from './models';
+import type { Establishment, LoginResponse, Me, RegisterBody, RegisterResponse } from './models';
 import { clearLegacySession } from './session';
 
 @Injectable({ providedIn: 'root' })
@@ -35,19 +35,16 @@ export class AuthService {
     );
   }
 
-  /** Entra con el código de recuperación y pone una contraseña nueva. Responde el código nuevo, para mostrarlo. */
-  recover(email: string, code: string, newPassword: string) {
-    return this.http.post<RecoverResponse>(`${this.base}/auth/recover`, { email, code, newPassword }).pipe(
-      switchMap((r) => this.load().pipe(map(() => r.recoveryCode))),
-    );
+  /** Pide que llegue al correo un código para poner una contraseña nueva. */
+  forgotPassword(email: string) {
+    return this.http.post<{ message: string }>(`${this.base}/auth/forgot`, { email });
   }
 
-  /** Un código de recuperación nuevo para el dueño; el anterior deja de servir. */
-  createRecoveryCode(password: string) {
-    return this.http.post<{ recoveryCode: string }>(`${this.base}/auth/recovery-code`, { password }).pipe(
-      tap(() => this.me.update((m) => (m ? { ...m, user: { ...m.user, hasRecoveryCode: true } } : m))),
-      map((r) => r.recoveryCode),
-    );
+  /** Pone la contraseña nueva con el código del correo y deja la sesión abierta. */
+  resetPassword(email: string, code: string, newPassword: string) {
+    return this.http
+      .post<LoginResponse>(`${this.base}/auth/reset`, { email, code, newPassword })
+      .pipe(switchMap(() => this.load()));
   }
 
   /** Pregunta a la API si hay una sesión abierta. Si ya está cargada no vuelve a preguntar. */

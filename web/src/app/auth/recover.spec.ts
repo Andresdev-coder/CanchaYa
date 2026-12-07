@@ -8,7 +8,7 @@ import { Recover } from './recover';
 
 const api = environment.apiUrl;
 const me: Me = {
-  user: { id: 'u1', name: 'Dueña', email: 'duena@test.com', role: 'OWNER', establishmentId: 'e1', hasRecoveryCode: true },
+  user: { id: 'u1', name: 'Dueña', email: 'duena@test.com', role: 'OWNER', establishmentId: 'e1' },
   establishment: { id: 'e1', slug: 'los-llanos', name: 'Los Llanos', city: 'Yopal', phone: null, timezone: 'America/Bogota', paymentInstructions: null, address: null, mapsUrl: null, description: null, amenities: [], cancellationPolicy: null },
 };
 
@@ -26,64 +26,101 @@ async function setup() {
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
   };
-  const fill = async (code = 'k7qm 3xra 9pwd', password = 'clave-nueva-1', again = password) => {
-    await type('email', ' Duena@Test.com ');
-    await type('code', code);
-    await type('password', password);
-    await type('again', again);
-  };
   const submit = async () => {
     el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     await fixture.whenStable();
   };
   const button = (label: string) => Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(label))!;
-  return { fixture, el, fill, submit, button, http: TestBed.inject(HttpTestingController), text: () => el.textContent ?? '' };
+  const http = TestBed.inject(HttpTestingController);
+
+  /** Paso 1: pedir el código. */
+  const askCode = async () => {
+    await type('email', ' Duena@Test.com ');
+    await submit();
+    const req = http.expectOne(`${api}/auth/forgot`);
+    expect(req.request.body).toEqual({ email: 'duena@test.com' });
+    req.flush({ message: 'Si ese correo tiene una cuenta, te enviamos un código.' });
+    await fixture.whenStable();
+  };
+  return { fixture, el, type, submit, button, http, askCode, text: () => el.textContent ?? '' };
 }
 
-describe('Recover', () => {
-  it('no deja enviar hasta tener correo, código completo y contraseñas iguales', async () => {
-    const { fill, button, text } = await setup();
-    await fill('K7QM-3XRA');
-    expect(text()).toContain('código de recuperación completo');
-    expect(button('Recuperar mi cuenta').disabled).toBe(true);
+afterEach(() => vi.useRealTimers());
 
-    await fill('K7QM-3XRA-9PWD', 'clave-nueva-1', 'otra-cosa-22');
-    expect(text()).toContain('no coinciden');
-    await fill();
-    expect(button('Recuperar mi cuenta').disabled).toBe(false);
+describe('Recover', () => {
+  it('pide el correo y, al enviarlo, pasa a pedir el código', async () => {
+    const { el, text, askCode, button } = await setup();
+    expect(button('Enviarme el código').disabled).toBe(true);
+    await askCode();
+    expect(text()).toContain('duena@test.com');
+    expect(text()).toContain('Revisa también la carpeta de spam');
+    expect(el.querySelector<HTMLInputElement>('#code')!.autocomplete).toBe('one-time-code');
   });
 
-  it('recupera la cuenta, carga la sesión y muestra el código nuevo antes de entrar', async () => {
-    const { fixture, fill, submit, button, http, el } = await setup();
+  it('con el código y la contraseña nueva, cambia la contraseña, carga la sesión y entra a la agenda', async () => {
+    const { fixture, type, submit, http, askCode } = await setup();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    await fill();
+    await askCode();
+    await type('code', '123 456');
+    await type('password', 'clave-nueva-1');
+    await type('again', 'clave-nueva-1');
     await submit();
 
-    const req = http.expectOne(`${api}/auth/recover`);
-    expect(req.request.body).toEqual({ email: 'duena@test.com', code: 'k7qm 3xra 9pwd', newPassword: 'clave-nueva-1' });
-    req.flush({ token: 'sesion-nueva', user: me.user, recoveryCode: 'NUEV-OCOD-IGO2' });
-    await fixture.whenStable();
+    const req = http.expectOne(`${api}/auth/reset`);
+    expect(req.request.body).toEqual({ email: 'duena@test.com', code: '123456', newPassword: 'clave-nueva-1' });
+    req.flush({ token: 't', user: me.user });
     http.expectOne(`${api}/auth/me`).flush(me);
     await fixture.whenStable();
-
-    expect(el.querySelector('[data-testid="recovery-code"]')?.textContent?.trim()).toBe('NUEV-OCOD-IGO2');
-    // Sin confirmar que lo guardó, no sigue.
-    expect(button('Ir a mi agenda').disabled).toBe(true);
-    el.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-    await fixture.whenStable();
-    button('Ir a mi agenda').click();
     expect(navigate).toHaveBeenCalledWith(['/app']);
   });
 
-  it('si el código no sirve, muestra el motivo y no abre sesión', async () => {
-    const { fixture, fill, submit, http, text } = await setup();
-    await fill();
+  it('no deja enviar sin el código completo o con contraseñas distintas', async () => {
+    const { type, text, button, askCode } = await setup();
+    await askCode();
+    await type('code', '1234');
+    expect(text()).toContain('Escribe el código de 6 dígitos.');
+    await type('code', '123456');
+    await type('password', 'clave-nueva-1');
+    await type('again', 'otra-cosa-22');
+    expect(text()).toContain('no coinciden');
+    expect(button('Cambiar contraseña y entrar').disabled).toBe(true);
+  });
+
+  it('si el código no sirve, lo explica', async () => {
+    const { fixture, type, submit, http, text, askCode } = await setup();
+    await askCode();
+    await type('code', '000000');
+    await type('password', 'clave-nueva-1');
+    await type('again', 'clave-nueva-1');
     await submit();
     http
-      .expectOne(`${api}/auth/recover`)
-      .flush({ message: 'El correo o el código de recuperación no son correctos' }, { status: 400, statusText: 'Bad Request' });
+      .expectOne(`${api}/auth/reset`)
+      .flush({ message: 'El código no es correcto o ya venció. Pide uno nuevo.' }, { status: 400, statusText: 'Bad Request' });
     await fixture.whenStable();
-    expect(text()).toContain('El correo o el código de recuperación no son correctos');
+    expect(text()).toContain('El código no es correcto o ya venció');
     http.expectNone(`${api}/auth/me`);
+  });
+
+  it('reenviar el código espera 60 segundos', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { fixture, button, http, askCode } = await setup();
+    await askCode();
+    expect(button('Reenviar código').disabled).toBe(true);
+    expect(button('Reenviar código').textContent).toContain('60 s');
+
+    vi.advanceTimersByTime(60_000);
+    await fixture.whenStable();
+    expect(button('Reenviar código').disabled).toBe(false);
+    button('Reenviar código').click();
+    http.expectOne(`${api}/auth/forgot`);
+  });
+
+  it('si el envío de correos no está configurado, muestra el motivo', async () => {
+    const { fixture, type, submit, http, text } = await setup();
+    await type('email', 'duena@test.com');
+    await submit();
+    http.expectOne(`${api}/auth/forgot`).flush({ message: 'Por ahora no podemos enviar correos.' }, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    expect(text()).toContain('Por ahora no podemos enviar correos.');
   });
 });
