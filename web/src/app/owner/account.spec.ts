@@ -3,7 +3,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth';
-import { session } from '../core/session';
 import { Account } from './account';
 
 const api = environment.apiUrl;
@@ -11,7 +10,6 @@ let current: ComponentFixture<Account>;
 const settle = () => current.whenStable();
 
 async function setup() {
-  session.set('sesion-vieja');
   await TestBed.configureTestingModule({
     imports: [Account],
     providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -45,7 +43,6 @@ async function setup() {
 }
 
 describe('Mi cuenta', () => {
-  beforeEach(() => session.clear());
 
   it('muestra quién eres', async () => {
     const { el } = await setup();
@@ -74,7 +71,7 @@ describe('Mi cuenta', () => {
     expect(button().disabled).toBe(false);
   });
 
-  it('cambia la contraseña, guarda la sesión nueva y limpia el formulario', async () => {
+  it('cambia la contraseña y limpia el formulario (la API renueva la cookie)', async () => {
     const { el, fill, submit, http } = await setup();
     await fill('clave-vieja-1', 'clave-nueva-22');
     await submit();
@@ -84,7 +81,6 @@ describe('Mi cuenta', () => {
     req.flush({ token: 'sesion-nueva' });
     await settle();
 
-    expect(session.get()).toBe('sesion-nueva');
     expect(el.textContent).toContain('Contraseña cambiada');
     expect(el.querySelector<HTMLInputElement>('#current')!.value).toBe('');
     expect(el.querySelector<HTMLInputElement>('#next')!.value).toBe('');
@@ -92,14 +88,12 @@ describe('Mi cuenta', () => {
 
   it('con la contraseña actual equivocada muestra el motivo y no toca la sesión', async () => {
     const { el, fill, submit, http } = await setup();
-    session.set('sesion-vieja');
     await fill('no-es-esa', 'clave-nueva-22');
     await submit();
     http.expectOne(`${api}/auth/change-password`).flush({ message: 'La contraseña actual no es correcta' }, { status: 400, statusText: 'Bad Request' });
     await settle();
 
     expect(el.textContent).toContain('La contraseña actual no es correcta');
-    expect(session.get()).toBe('sesion-vieja');
     expect(el.textContent).not.toContain('Contraseña cambiada');
   });
 

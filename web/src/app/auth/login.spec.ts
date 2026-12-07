@@ -1,13 +1,12 @@
+import { AuthService } from '../core/auth';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../environments/environment';
-import { session } from '../core/session';
 import { Login } from './login';
 
 async function setup() {
-  session.clear();
   await TestBed.configureTestingModule({
     imports: [Login],
     providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -54,7 +53,6 @@ describe('Login', () => {
     });
     await Promise.resolve();
 
-    expect(session.get()).toBe('abc');
     expect(navigate).toHaveBeenCalledWith(['/app']);
   });
 
@@ -70,6 +68,6 @@ describe('Login', () => {
     await fixture.whenStable();
 
     expect(el.textContent).toContain('Correo o contraseña incorrectos');
-    expect(session.get()).toBeNull();
+    expect(TestBed.inject(AuthService).user()).toBeNull();
   });
 });

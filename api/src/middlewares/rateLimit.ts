@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import type { Request, RequestHandler } from "express";
 import { HOUR, MINUTE, ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { sameSecret } from "../utils/secret";
@@ -44,10 +45,18 @@ function waitText(req: Request) {
 const emailOf = (req: Request) =>
   typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
 
-const clientIp = (req: Request) => ipKeyGenerator(req.ip ?? "desconocida");
-
 export function createRateLimiters({ disabled = false, ipLimits = false, internalKey }: RateLimitOptions = {}) {
   const fromFrontend = (req: Request) => sameSecret(req.get("x-internal-key"), internalKey);
+
+  /**
+   * La IP del visitante. Lo privado llega a través del servidor de la web, que manda la IP real en X-Client-IP;
+   * esa cabecera solo se cree si viene con la clave interna, porque cualquiera más podría inventarla.
+   */
+  const clientIp = (req: Request) => {
+    const forwarded = req.get("x-client-ip")?.trim();
+    const ip = forwarded && isIP(forwarded) && fromFrontend(req) ? forwarded : req.ip;
+    return ipKeyGenerator(ip ?? "desconocida");
+  };
 
   const make = (config: LimiterConfig): RequestHandler => {
     if (disabled || (config.byIp && !ipLimits)) return (_req, _res, next) => next();

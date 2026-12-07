@@ -3,7 +3,6 @@ import type { WritableSignal } from '@angular/core';
 import { friendlyError } from '../core/api';
 import { AuthService } from '../core/auth';
 import { OwnerApi } from '../core/owner-api';
-import { session } from '../core/session';
 import { RecoveryCodeCard } from '../auth/recovery-code-card';
 
 @Component({
@@ -149,9 +148,8 @@ export class Account {
     this.error.set('');
     this.done.set(false);
     this.api.changePassword(this.current(), this.next()).subscribe({
-      next: ({ token }) => {
-        // La sesión anterior ya no sirve: se guarda la nueva antes de que la persona haga otra cosa.
-        session.set(token);
+      next: () => {
+        // La API ya dejó la sesión nueva en la cookie: la anterior no sirve en ningún dispositivo.
         this.current.set('');
         this.next.set('');
         this.again.set('');

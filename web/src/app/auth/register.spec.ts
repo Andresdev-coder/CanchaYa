@@ -3,12 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../environments/environment';
-import { session } from '../core/session';
 import { Register } from './register';
 
 const api = environment.apiUrl;
-
-afterEach(() => session.clear());
 
 describe('Register', () => {
   it('al crear la cuenta muestra el código de recuperación, y solo entra después de confirmar que lo guardó', async () => {

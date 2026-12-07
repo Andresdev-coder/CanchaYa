@@ -1,26 +1,11 @@
-const KEY = 'canchaya_token';
+/** Donde antes se guardaba el token de la sesión. Ahora la sesión vive en una cookie que el JavaScript no puede leer. */
+const LEGACY_KEY = 'canchaya_token';
 
-/** El token de la sesión del dueño o del empleado. Solo existe en el navegador. */
-export const session = {
-  get(): string | null {
-    try {
-      return typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  set(token: string) {
-    try {
-      localStorage.setItem(KEY, token);
-    } catch {
-      /* sin almacenamiento disponible: la sesión dura solo mientras la pestaña esté abierta */
-    }
-  },
-  clear() {
-    try {
-      localStorage.removeItem(KEY);
-    } catch {
-      /* nada que borrar */
-    }
-  },
-};
+/** Borra el token que versiones anteriores dejaban en el navegador. */
+export function clearLegacySession() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(LEGACY_KEY);
+  } catch {
+    /* sin almacenamiento disponible: nada que borrar */
+  }
+}

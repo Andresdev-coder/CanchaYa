@@ -1,13 +1,12 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { environment } from '../../environments/environment';
 import { authInterceptor } from '../core/auth.interceptor';
 import type { OwnerPhoto, UploadSignature } from '../core/models';
-import { session } from '../core/session';
 import { CourtPhotos } from './court-photos';
 
-const api = environment.apiUrl;
+/** Con el interceptor, lo privado sale por el servidor de la web. */
+const api = '/api';
 const photo = (n: number): OwnerPhoto => ({ id: `p${n}`, url: `https://res.cloudinary.com/demo/image/upload/foto${n}.jpg` });
 const sig: UploadSignature = {
   cloudName: 'demo', apiKey: '123456', folder: 'canchaya/e1/c1', allowedFormats: 'jpg,jpeg,png,webp,heic', timestamp: 1700000000, signature: 'firma',
@@ -18,7 +17,6 @@ let current: ComponentFixture<CourtPhotos>;
 const settle = () => current.whenStable();
 
 async function setup(initial: OwnerPhoto[]) {
-  session.set('token-del-dueño');
   await TestBed.configureTestingModule({
     imports: [CourtPhotos],
     providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()],
@@ -50,8 +48,6 @@ async function setup(initial: OwnerPhoto[]) {
 
 const jpg = (name = 'cancha.jpg', bytes = 1000) => new File([new Uint8Array(bytes)], name, { type: 'image/jpeg' });
 
-afterEach(() => session.clear());
-
 describe('CourtPhotos', () => {
   it('muestra las fotos guardadas y el botón para agregar', async () => {
     const { el, text } = await setup([photo(1), photo(2)]);
@@ -68,15 +64,17 @@ describe('CourtPhotos', () => {
     const { el, http, choose, text } = await setup([]);
     await choose(jpg());
 
+    // Lo privado va por el servidor de la web, con la cookie; a Cloudinary va directo y sin nada de la sesión.
     const signReq = http.expectOne(`${api}/courts/c1/photos/signature`);
-    expect(signReq.request.headers.get('Authorization')).toBe('Bearer token-del-dueño');
+    expect(signReq.request.headers.get('X-CanchaYa')).toBe('1');
     signReq.flush(sig);
     await settle();
 
     const upload = http.expectOne(CLOUDINARY);
     expect(upload.request.method).toBe('POST');
     // La sesión del dueño nunca sale hacia otro sitio.
-    expect(upload.request.headers.has('Authorization')).toBe(false);
+    expect(upload.request.headers.has('X-CanchaYa')).toBe(false);
+    expect(upload.request.withCredentials).toBe(false);
     const form = upload.request.body as FormData;
     expect(form.get('api_key')).toBe('123456');
     expect(form.get('signature')).toBe('firma');

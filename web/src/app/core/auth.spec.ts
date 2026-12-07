@@ -8,7 +8,6 @@ import { environment } from '../../environments/environment';
 import { AuthService } from './auth';
 import { authGuard, guestGuard, ownerGuard } from './guards';
 import type { Me } from './models';
-import { session } from './session';
 
 const me: Me = {
   user: { id: 'u1', name: 'Diana', email: 'diana@test.com', role: 'OWNER', establishmentId: 'e1', hasRecoveryCode: true },
@@ -28,21 +27,21 @@ const runGuard = async (guard: typeof authGuard) => {
   return (await firstValueFrom(result)) as boolean | UrlTree;
 };
 
-describe('AuthService', () => {
-  beforeEach(() => session.clear());
+const unauthorized = { status: 401, statusText: 'Unauthorized' };
 
-  it('al ingresar guarda el token y carga al usuario', async () => {
+describe('AuthService', () => {
+  it('al ingresar carga al usuario; la sesión queda en la cookie que pone la API', async () => {
     const { auth, http } = setup();
     const done = firstValueFrom(auth.login('diana@test.com', '12345678'));
 
     http.expectOne(`${environment.apiUrl}/auth/login`).flush({ token: 'abc', user: me.user });
-    expect(session.get()).toBe('abc');
     http.expectOne(`${environment.apiUrl}/auth/me`).flush(me);
     await done;
 
     expect(auth.user()?.name).toBe('Diana');
     expect(auth.establishment()?.slug).toBe('los-llanos');
     expect(auth.isOwner()).toBe(true);
+    expect(localStorage.length).toBe(0);
   });
 
   it('al registrarse deja la sesión iniciada sin pedir nada más', async () => {
@@ -50,22 +49,14 @@ describe('AuthService', () => {
     const done = firstValueFrom(
       auth.register({ establishmentName: 'Complejo Los Llanos', name: 'Diana', email: 'diana@test.com', password: '12345678' }),
     );
-    http.expectOne(`${environment.apiUrl}/auth/register`).flush({ token: 'xyz', user: me.user, establishment: me.establishment });
+    http.expectOne(`${environment.apiUrl}/auth/register`).flush({ token: 'xyz', user: me.user, establishment: me.establishment, recoveryCode: 'X' });
     await done;
 
-    expect(session.get()).toBe('xyz');
     expect(auth.establishment()?.name).toBe('Complejo Los Llanos');
     http.verify();
   });
 
-  it('sin token no hay sesión y no se pide nada a la API', async () => {
-    const { auth, http } = setup();
-    expect(await firstValueFrom(auth.restore())).toBe(false);
-    http.verify();
-  });
-
-  it('con un token válido recupera la sesión, y la segunda vez no vuelve a pedirla', async () => {
-    session.set('abc');
+  it('pregunta a la API si hay sesión, y la segunda vez no vuelve a preguntar', async () => {
     const { auth, http } = setup();
     const first = firstValueFrom(auth.restore());
     http.expectOne(`${environment.apiUrl}/auth/me`).flush(me);
@@ -75,32 +66,39 @@ describe('AuthService', () => {
     http.verify();
   });
 
-  it('con un token vencido borra la sesión guardada', async () => {
-    session.set('viejo');
+  it('sin cookie o con una vencida, no hay sesión', async () => {
     const { auth, http } = setup();
     const result = firstValueFrom(auth.restore());
-    http.expectOne(`${environment.apiUrl}/auth/me`).flush({ message: 'Token inválido' }, { status: 401, statusText: 'Unauthorized' });
-
+    http.expectOne(`${environment.apiUrl}/auth/me`).flush({ message: 'Token requerido' }, unauthorized);
     expect(await result).toBe(false);
-    expect(session.get()).toBeNull();
+    expect(auth.user()).toBeNull();
   });
 
-  it('al cerrar sesión borra el token y al usuario', () => {
-    session.set('abc');
-    const { auth } = setup();
+  it('borra el token que versiones anteriores guardaban en el navegador', () => {
+    localStorage.setItem('canchaya_token', 'viejo');
+    setup().auth;
+    expect(localStorage.getItem('canchaya_token')).toBeNull();
+  });
+
+  it('al cerrar sesión pide a la API borrar la cookie y olvida al usuario, aunque la API falle', () => {
+    const { auth, http } = setup();
     auth.me.set(me);
     auth.logout();
-    expect(session.get()).toBeNull();
+    http.expectOne(`${environment.apiUrl}/auth/logout`).flush({}, { status: 500, statusText: 'Error' });
     expect(auth.user()).toBeNull();
   });
 });
 
 describe('guardas de las rutas', () => {
-  beforeEach(() => session.clear());
+  /** Sin sesión, la API responde 401 a /auth/me. */
+  const noSession = (http: HttpTestingController) =>
+    http.expectOne(`${environment.apiUrl}/auth/me`).flush({ message: 'Token requerido' }, unauthorized);
 
   it('la zona privada manda a ingresar a quien no tiene sesión', async () => {
-    setup();
-    const result = await runGuard(authGuard);
+    const { http } = setup();
+    const pending = runGuard(authGuard);
+    noSession(http);
+    const result = await pending;
     expect(result).not.toBe(true);
     expect((result as UrlTree).toString()).toBe('/ingresar');
   });
@@ -118,8 +116,10 @@ describe('guardas de las rutas', () => {
   });
 
   it('ingresar y registrarse están abiertas para quien no tiene sesión', async () => {
-    setup();
-    expect(await runGuard(guestGuard)).toBe(true);
+    const { http } = setup();
+    const pending = runGuard(guestGuard);
+    noSession(http);
+    expect(await pending).toBe(true);
   });
 
   it('la configuración deja pasar al dueño', async () => {

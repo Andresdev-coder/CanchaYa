@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../environments/environment';
 import type { Me } from '../core/models';
-import { session } from '../core/session';
 import { Recover } from './recover';
 
 const api = environment.apiUrl;
@@ -41,8 +40,6 @@ async function setup() {
   return { fixture, el, fill, submit, button, http: TestBed.inject(HttpTestingController), text: () => el.textContent ?? '' };
 }
 
-afterEach(() => session.clear());
-
 describe('Recover', () => {
   it('no deja enviar hasta tener correo, código completo y contraseñas iguales', async () => {
     const { fill, button, text } = await setup();
@@ -56,7 +53,7 @@ describe('Recover', () => {
     expect(button('Recuperar mi cuenta').disabled).toBe(false);
   });
 
-  it('recupera la cuenta, guarda la sesión y muestra el código nuevo antes de entrar', async () => {
+  it('recupera la cuenta, carga la sesión y muestra el código nuevo antes de entrar', async () => {
     const { fixture, fill, submit, button, http, el } = await setup();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await fill();
@@ -66,7 +63,6 @@ describe('Recover', () => {
     expect(req.request.body).toEqual({ email: 'duena@test.com', code: 'k7qm 3xra 9pwd', newPassword: 'clave-nueva-1' });
     req.flush({ token: 'sesion-nueva', user: me.user, recoveryCode: 'NUEV-OCOD-IGO2' });
     await fixture.whenStable();
-    expect(session.get()).toBe('sesion-nueva');
     http.expectOne(`${api}/auth/me`).flush(me);
     await fixture.whenStable();
 
@@ -79,7 +75,7 @@ describe('Recover', () => {
     expect(navigate).toHaveBeenCalledWith(['/app']);
   });
 
-  it('si el código no sirve, muestra el motivo y no guarda sesión', async () => {
+  it('si el código no sirve, muestra el motivo y no abre sesión', async () => {
     const { fixture, fill, submit, http, text } = await setup();
     await fill();
     await submit();
@@ -88,6 +84,6 @@ describe('Recover', () => {
       .flush({ message: 'El correo o el código de recuperación no son correctos' }, { status: 400, statusText: 'Bad Request' });
     await fixture.whenStable();
     expect(text()).toContain('El correo o el código de recuperación no son correctos');
-    expect(session.get()).toBeNull();
+    http.expectNone(`${api}/auth/me`);
   });
 });

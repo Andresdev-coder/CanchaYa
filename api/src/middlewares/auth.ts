@@ -3,17 +3,31 @@ import jwt from "jsonwebtoken";
 import { env } from "../config/env";
 import { prisma } from "../config/prisma";
 import type { Role } from "../generated/prisma/client";
+import { SESSION_COOKIE, readCookie } from "../utils/sessionCookie";
 import { AppError } from "./errorHandler";
+
+/** Métodos que no cambian nada: no necesitan la protección contra peticiones de otros sitios. */
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 type TokenPayload = { sub: string; establishmentId: string; role: Role; iat?: number };
 
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {
+  // La web usa la cookie; el encabezado Bearer sigue sirviendo para otros clientes y para las pruebas.
   const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) throw new AppError(401, "Token requerido");
+  const bearer = header?.startsWith("Bearer ") ? header.slice(7) : null;
+  const cookie = bearer ? null : readCookie(req, SESSION_COOKIE);
+  const token = bearer ?? cookie;
+  if (!token) throw new AppError(401, "Token requerido");
+
+  // El navegador manda la cookie sola, incluso desde otro sitio. Un formulario de otro sitio no puede poner
+  // cabeceras propias: exigir X-CanchaYa en lo que cambia datos bloquea esas peticiones falsas.
+  if (cookie && !SAFE_METHODS.has(req.method) && req.get("x-canchaya") !== "1") {
+    throw new AppError(403, "Solicitud no permitida");
+  }
 
   let payload: TokenPayload;
   try {
-    payload = jwt.verify(header.slice(7), env.JWT_SECRET) as TokenPayload;
+    payload = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
   } catch {
     throw new AppError(401, "Token inválido o expirado");
   }

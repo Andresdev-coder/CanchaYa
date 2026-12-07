@@ -62,6 +62,33 @@ describe("recuperar la cuenta: límites", () => {
   });
 });
 
+describe("la IP que manda el servidor de la web", () => {
+  const KEY = "k".repeat(40);
+  const fromWeb = (app: express.Express, clientIp: string, key?: string) => {
+    const req = request(app).post("/auth/login").send({ email: `x${Math.random()}@test.com`, password: "mala" }).set("X-Forwarded-For", "9.9.9.9").set("X-Client-IP", clientIp);
+    return key ? req.set("X-Internal-Key", key) : req;
+  };
+
+  it("con la clave interna, cada visitante tiene su cupo aunque todo llegue desde el mismo servidor", async () => {
+    const app = appWith({ ipLimits: true, internalKey: KEY }, 1);
+    for (let i = 0; i < 50; i++) expect((await fromWeb(app, "1.1.1.1", KEY)).status).toBe(401);
+    expect((await fromWeb(app, "1.1.1.1", KEY)).status).toBe(429);
+    expect((await fromWeb(app, "2.2.2.2", KEY)).status).toBe(401);
+  });
+
+  it("sin la clave, X-Client-IP se ignora: no sirve para inventarse otra IP", async () => {
+    const app = appWith({ ipLimits: true, internalKey: KEY }, 1);
+    for (let i = 0; i < 50; i++) await fromWeb(app, `3.3.3.${i}`);
+    expect((await fromWeb(app, "4.4.4.4")).status).toBe(429);
+  });
+
+  it("una X-Client-IP que no es una IP se ignora", async () => {
+    const app = appWith({ ipLimits: true, internalKey: KEY }, 1);
+    for (let i = 0; i < 50; i++) await fromWeb(app, `basura-${i}`, KEY);
+    expect((await fromWeb(app, "basura-otra", KEY)).status).toBe(429);
+  });
+});
+
 describe("ingreso: límite por cuenta", () => {
   it("el sexto intento fallido de una misma cuenta recibe 429 con el tiempo de espera", async () => {
     const app = appWith({});
