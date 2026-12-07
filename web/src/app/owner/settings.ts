@@ -105,25 +105,27 @@ const DEFAULT_CLOSES = '22:00';
         } @else {
           <ul class="mt-4 divide-y divide-line">
             @for (d of days(); track d.weekday) {
-              <li class="flex flex-wrap items-center gap-3 py-3">
-                <label class="flex w-32 items-center gap-3 font-bold">
+              <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-3">
+                <label class="flex min-h-11 items-center gap-3 font-bold sm:w-32">
                   <input type="checkbox" class="size-5 accent-ink" [checked]="d.open" (change)="toggleDay(d.weekday)" />
                   {{ d.label }}
                 </label>
                 @if (d.open) {
-                  <select class="field min-h-11 w-auto" [attr.aria-label]="'Abre el ' + d.label" (change)="setTime(d.weekday, 'opens', $event)">
+                  <div class="flex items-center gap-2">
+                  <select class="field min-h-11 w-auto flex-1 sm:flex-none" [attr.aria-label]="'Abre el ' + d.label" (change)="setTime(d.weekday, 'opens', $event)">
                     @for (t of options('start', d.opens); track t) {
                       <option [value]="t" [selected]="t === d.opens">{{ to12h(t) }}</option>
                     }
                   </select>
                   <span class="text-muted">a</span>
-                  <select class="field min-h-11 w-auto" [attr.aria-label]="'Cierra el ' + d.label" (change)="setTime(d.weekday, 'closes', $event)">
+                  <select class="field min-h-11 w-auto flex-1 sm:flex-none" [attr.aria-label]="'Cierra el ' + d.label" (change)="setTime(d.weekday, 'closes', $event)">
                     @for (t of options('end', d.closes); track t) {
                       <option [value]="t" [selected]="t === d.closes">{{ to12h(t) }}</option>
                     }
                   </select>
+                  </div>
                 } @else {
-                  <span class="text-muted">Cerrado</span>
+                  <span class="text-muted sm:ml-0">Cerrado</span>
                 }
               </li>
             }

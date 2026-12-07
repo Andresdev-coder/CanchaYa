@@ -58,9 +58,9 @@ interface LoadResult {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="p-4 lg:p-8">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="mr-2 text-2xl font-extrabold">{{ title() }}</h1>
+      <h1 class="text-2xl font-extrabold">{{ title() }}</h1>
+      <div class="mt-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
           <button type="button" class="chip size-11 px-0" aria-label="Día anterior" (click)="go(-1)">‹</button>
           <button type="button" class="chip size-11 px-0" aria-label="Día siguiente" (click)="go(1)">›</button>
           @if (date() !== today) {
@@ -72,7 +72,7 @@ interface LoadResult {
         </button>
       </div>
 
-      <div class="mt-5 flex flex-wrap gap-x-9 gap-y-2 border-y border-line py-3.5">
+      <div class="mt-5 grid grid-cols-2 gap-x-6 gap-y-2 border-y border-line py-3.5 sm:flex sm:flex-wrap sm:gap-x-9">
         <p><b class="text-2xl">{{ stats().total }}</b><span class="ml-1.5 text-muted">{{ stats().total === 1 ? 'reserva' : 'reservas' }}</span></p>
         <p><b class="text-2xl">{{ stats().pending }}</b><span class="ml-1.5 text-muted">por confirmar</span></p>
         <p><b class="text-2xl">{{ cop(stats().collected) }}</b><span class="ml-1.5 text-muted">cobrado</span></p>
@@ -94,7 +94,7 @@ interface LoadResult {
           }
         </div>
       } @else {
-        <div class="mt-4 mb-3 flex flex-wrap gap-5 text-xs text-muted">
+        <div class="mt-4 mb-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
           <span class="flex items-center gap-1.5"><i class="size-3.5 rounded border-[1.5px] border-dashed border-muted"></i>Por confirmar</span>
           <span class="flex items-center gap-1.5"><i class="size-3.5 rounded bg-soft"></i>Confirmada</span>
           <span class="flex items-center gap-1.5"><i class="size-3.5 rounded bg-lime-soft"></i>Con abono</span>

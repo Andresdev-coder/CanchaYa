@@ -15,9 +15,15 @@ import { AuthService } from '../core/auth';
         <button type="button" class="min-h-11 px-2 text-sm font-bold text-[#c9d4cc]" (click)="auth.logout()">Cerrar sesión</button>
       </header>
 
-      <nav class="flex gap-1 overflow-x-auto bg-ink px-3 pb-3 lg:hidden" aria-label="Secciones">
+      <!-- En celular, nombres cortos repartidos en todo el ancho: ninguna sección queda escondida. -->
+      <nav class="grid auto-cols-fr grid-flow-col gap-1 bg-ink px-2 pb-3 lg:hidden" aria-label="Secciones">
         @for (item of nav(); track item.path) {
-          <a [routerLink]="item.path" routerLinkActive="bg-lime text-ink" class="shrink-0 rounded-xl px-3 py-2 text-sm font-bold text-[#c9d4cc]">{{ item.label }}</a>
+          <a
+            [routerLink]="item.path"
+            routerLinkActive="bg-lime text-ink"
+            class="grid min-h-11 place-items-center rounded-xl px-1 text-center text-sm font-bold text-[#c9d4cc]"
+            [attr.aria-label]="item.label"
+          >{{ item.short }}</a>
         }
       </nav>
 
@@ -68,15 +74,16 @@ export class Shell {
   protected readonly copied = signal(false);
 
   protected readonly nav = computed(() => {
-    const items = [{ path: '/app/agenda', label: 'Agenda' }];
+    // `short` es el nombre en la barra del celular, donde no caben los nombres completos.
+    const items = [{ path: '/app/agenda', label: 'Agenda', short: 'Agenda' }];
     if (this.auth.isOwner()) {
       items.push(
-        { path: '/app/canchas', label: 'Canchas y precios' },
-        { path: '/app/equipo', label: 'Equipo' },
-        { path: '/app/establecimiento', label: 'Mi establecimiento' },
+        { path: '/app/canchas', label: 'Canchas y precios', short: 'Canchas' },
+        { path: '/app/equipo', label: 'Equipo', short: 'Equipo' },
+        { path: '/app/establecimiento', label: 'Mi establecimiento', short: 'Negocio' },
       );
     }
-    items.push({ path: '/app/cuenta', label: 'Mi cuenta' });
+    items.push({ path: '/app/cuenta', label: 'Mi cuenta', short: 'Cuenta' });
     return items;
   });
 

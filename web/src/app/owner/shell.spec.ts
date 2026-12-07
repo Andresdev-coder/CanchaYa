@@ -18,15 +18,17 @@ async function setup(role: Role, hasRecoveryCode = true) {
   const fixture = TestBed.createComponent(Shell);
   await fixture.whenStable();
   const el = fixture.nativeElement as HTMLElement;
-  // El menú aparece dos veces (computador y celular): se cuenta cada enlace una sola vez.
-  const links = [...new Set(Array.from(el.querySelectorAll('nav a')).map((a) => a.textContent?.trim()))];
-  return { links, el };
+  // El menú aparece dos veces: con nombres completos en computador y cortos en celular.
+  const links = Array.from(el.querySelectorAll('aside nav a')).map((a) => a.textContent?.trim());
+  const short = Array.from(el.querySelectorAll('nav a')).filter((a) => !a.closest('aside')).map((a) => a.textContent?.trim());
+  return { links, short, el };
 }
 
 describe('Menú', () => {
   it('el dueño ve toda la configuración', async () => {
-    const { links } = await setup('OWNER');
+    const { links, short } = await setup('OWNER');
     expect(links).toEqual(['Agenda', 'Canchas y precios', 'Equipo', 'Mi establecimiento', 'Mi cuenta']);
+    expect(short).toEqual(['Agenda', 'Canchas', 'Equipo', 'Negocio', 'Cuenta']);
   });
 
   it('el empleado solo ve la agenda y su cuenta', async () => {
